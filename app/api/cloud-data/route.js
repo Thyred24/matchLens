@@ -1,4 +1,5 @@
 import { isAdminRequest } from "@/lib/admin-auth";
+import { guardApi, userFromRequest } from "@/lib/server/auth/session";
 
 export const dynamic="force-dynamic";
 const endpoint=()=>{
@@ -16,7 +17,9 @@ const apiFailure=async(response)=>{
   return `Supabase HTTP ${response.status}${code?` (${code})`:""}${message?`: ${message}`:""}`;
 };
 
-export async function GET(){
+export async function GET(request){
+  const {response:unauthorized}=await guardApi(request);
+  if(unauthorized)return unauthorized;
   const config=endpoint();
   if(!config)return json({configured:false,state:defaultState});
   try{
@@ -33,7 +36,8 @@ export async function GET(){
 export async function PUT(request){
   const config=endpoint();
   if(!config)return json({error:"Çevrim içi kayıt ayarları henüz tamamlanmadı."},503);
-  if(!isAdminRequest(request))return json({error:"Ortak kayıtları değiştirmek için yönetici girişi gerekli."},401);
+  const roleAdmin=(await userFromRequest(request))?.role==="admin";
+  if(!isAdminRequest(request)&&!roleAdmin)return json({error:"Ortak kayıtları değiştirmek için yönetici girişi gerekli."},401);
   const body=await request.json().catch(()=>null);
   if(!body||!["fixtures","results","forecasts"].every(key=>Array.isArray(body[key])))return json({error:"Yedek dosyasının veri yapısı geçersiz."},400);
   if(body.fixtures.length>50000||body.results.length>50000||body.forecasts.length>50000)return json({error:"Kayıt sayısı izin verilen sınırı aşıyor."},413);

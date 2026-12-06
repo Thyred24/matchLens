@@ -1,4 +1,10 @@
-import { Suspense } from "react";
-import AnalysisClient from "./view";
+import AnalysisContainer from "@/containers/analysis";
+import { requireUser } from "@/lib/server/auth/session";
 
-export default function AnalysisPage(){return <Suspense fallback={<p>Maç analizi yükleniyor…</p>}><AnalysisClient/></Suspense>;}
+export const metadata = { title: "Maç analizi" };
+
+export default async function AnalysisPage({ searchParams }) {
+  const params = await searchParams;
+  await requireUser(params?.id ? `/analysis?id=${encodeURIComponent(params.id)}` : "/matches");
+  return <AnalysisContainer />;
+}

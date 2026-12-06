@@ -1,4 +1,8 @@
+import { guardApi } from "@/lib/server/auth/session";
+
 export async function POST(request){
+  const {response:unauthorized}=await guardApi(request);
+  if(unauthorized)return unauthorized;
   try{
     const payload=await request.json();
     const response=await fetch("http://127.0.0.1:8766/api/sync",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload),cache:"no-store"});

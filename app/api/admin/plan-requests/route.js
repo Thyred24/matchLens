@@ -1,0 +1,17 @@
+import { getAuthStore } from "@/lib/server/auth/store.mjs";
+import { errorResponse, guardApi, json } from "@/lib/server/auth/session";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+export async function GET(request) {
+  const { response } = await guardApi(request, { admin: true });
+  if (response) return response;
+  try {
+    const params = new URL(request.url).searchParams;
+    const status = ["open", "approved", "rejected"].includes(params.get("status")) ? params.get("status") : "";
+    return json(await getAuthStore().listPlanRequests({ status, page: params.get("page"), pageSize: 20 }));
+  } catch (error) {
+    return errorResponse(error);
+  }
+}

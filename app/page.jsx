@@ -1,38 +1,11 @@
-"use client";
+import { Landing } from "@/components/landing";
+import { getLandingData } from "@/lib/server/landing-data";
+import { getCurrentPublicUser } from "@/lib/server/auth/session";
 
-import NextLink from "next/link";
-import { useMemo } from "react";
-import { Badge, Box, Flex, Grid, Heading, HStack, Link, Stack, Text } from "@chakra-ui/react";
-import { competitionNames, data, formatDate, getAllMatches, hasScore, isoDate, localDate, matchTime, ratingFor, ratingsBefore, teamKey } from "@/lib/football";
-import { useFootballStore } from "@/components/store";
-import { TeamCrest } from "@/components/team-crest";
+export const dynamic = "force-dynamic";
+export const metadata = { title: { absolute: "MatchLens · Elo tabanlı futbol analitiği" } };
 
-const panel={className:"surface-card",bg:"#111f31",border:"1px solid #26384c",rounded:"2xl",boxShadow:"0 12px 32px rgba(0,0,0,.16)"};
-const teamHref=name=>`/elo?team=${encodeURIComponent(name)}`;
-export default function DashboardPage(){
-  const {fixtures,results,hydrated}=useFootballStore();
-  const today=localDate();
-  const rows=useMemo(()=>getAllMatches(fixtures,results),[fixtures,results]);
-  const ranking=useMemo(()=>{
-    const current=ratingsBefore("9999-12-31",results),unique=new Map();
-    for(const team of data.ratings)unique.set(teamKey(team.team),{...team,elo:current.get(teamKey(team.team))??team.elo});
-    return [...unique.values()].sort((a,b)=>b.elo-a.elo||a.team.localeCompare(b.team,"tr"));
-  },[results]);
-  const leader=ranking[0];
-  const upcoming=useMemo(()=>rows.filter(m=>isoDate(m)>=today&&!hasScore(m)&&m.status!=="Tamamlandı").sort((a,b)=>`${isoDate(a)}T${matchTime(a)||"23:59"}`.localeCompare(`${isoDate(b)}T${matchTime(b)||"23:59"}`)).slice(0,6),[rows,today]);
-  const domestic=competitionNames.filter(n=>!/(uefa|champions league|europa league|conference league)/i.test(n));
-  const europe=competitionNames.filter(n=>/(uefa|champions league|europa league|conference league)/i.test(n));
-  const rankCard=(team,index)=><Flex key={team.team} align="center" gap={3} py={3} borderTop="1px solid #223449"><Text minW="32px" color={index===0?"#f4c56a":"#7f96ad"} fontWeight="900">{String(index+1).padStart(2,"0")}</Text><TeamCrest name={team.team} size={34}/><Box flex="1" minW={0}><Link asChild color="#e7eef7" fontWeight="700" _hover={{color:"#65d6c6",textDecoration:"none"}}><NextLink href={teamHref(team.team)}>{team.team}</NextLink></Link><Text color="#8ca0b6" fontSize="xs" mt={.5}>{team.country||"Avrupa"} · {team.matches||0} maç</Text></Box><Text color="#eff5fb" fontWeight="900" fontSize="lg">{Math.round(team.elo)}</Text></Flex>;
-  const fixtureCard=m=>{
-    const rmap=ratingsBefore(isoDate(m),results),home=ratingFor(m.home,rmap),away=ratingFor(m.away,rmap),ready=Boolean(home&&away);
-    return <Link asChild key={m.id} display="block" w="full" color="inherit" _hover={{textDecoration:"none"}}><NextLink href={`/analysis?id=${encodeURIComponent(String(m.id))}`}><Box className="upcoming-match" w="full" mt={3} p={4} minH="196px" display="flex" flexDirection="column" justifyContent="space-between" rounded="xl" border="1px solid #26394e" bg="#15263a"><Flex justify="space-between" align="center" gap={2}><Text color="#8fa4bb" fontSize="10px" fontWeight="800" noOfLines={1}>{isoDate(m)===today?"BUGÜN":formatDate(isoDate(m),{day:"numeric",month:"short"})} · {m.competition||"Maç"}</Text><Badge flexShrink={0} className={`status-pill ${ready?"status-success":"status-warning"}`} colorPalette={ready?"teal":"orange"} variant="subtle">{ready?"Analiz hazır":"Elo eksik"}</Badge></Flex><Grid templateColumns="1fr 40px 1fr" alignItems="start" gap={2} mt={4}><Stack align="center" minW={0} gap={2}><TeamCrest name={m.home} size={42}/><Text color="#e7eef7" fontSize="11px" lineHeight="1.25" fontWeight="800" textAlign="center" minH="28px" lineClamp={2} w="full">{m.home}</Text></Stack><Box justifySelf="center" mt={2} px={2.5} py={1.5} rounded="lg" bg="#0e1c2c" border="1px solid #2d435a"><Text color="#67d5c6" fontSize="10px" fontWeight="900">VS</Text></Box><Stack align="center" minW={0} gap={2}><TeamCrest name={m.away} size={42}/><Text color="#e7eef7" fontSize="11px" lineHeight="1.25" fontWeight="800" textAlign="center" minH="28px" lineClamp={2} w="full">{m.away}</Text></Stack></Grid><Flex justify="space-between" align="center" gap={2} mt={3} pt={3} borderTop="1px solid #26394e"><Text color="#91a6bd" fontSize="xs">{matchTime(m)||"Saat belirsiz"}</Text><Text color="#91a6bd" fontSize="10px">{home?Math.round(home.elo):"—"} — {away?Math.round(away.elo):"—"} Elo</Text></Flex></Box></NextLink></Link>;
-  };  const leagueList=(items,title,accent)=> <Box mb={5}><Text color="#8196ad" fontSize="10px" fontWeight="900" letterSpacing=".13em" mb={2}>{title}</Text><Stack gap={1}>{items.map(name=><Link key={name} asChild display="flex" justifyContent="space-between" alignItems="center" gap={2} px={3} py={2.5} rounded="lg" color="#d4dfec" fontSize="sm" _hover={{bg:"#1a2c41",color:"#fff",textDecoration:"none"}}><NextLink href={`/matches?competition=${encodeURIComponent(name)}`}><Text noOfLines={1}>{name}</Text><Text color={accent} fontSize="lg">›</Text></NextLink></Link>)}</Stack></Box>;
-  return <Stack gap={5}>
-    <Flex justify="space-between" align={{base:"start",md:"end"}} direction={{base:"column",md:"row"}} gap={3}><Box><Text color="#55c9ba" fontSize="xs" fontWeight="900" letterSpacing=".16em">ELO FOOTBALL INTELLIGENCE</Text><Heading color="#edf4fa" size={{base:"xl",md:"2xl"}} mt={1}>Dashboard</Heading></Box><Text color="#91a5ba" fontSize="sm">{formatDate(today,{weekday:"long",day:"numeric",month:"long",year:"numeric"})}</Text></Flex>
-    <Grid className="dashboard-grid" templateColumns={{base:"1fr",xl:"220px minmax(420px,1fr) 360px"}} templateAreas={{base:'"center" "upcoming" "leagues"',xl:'"leagues center upcoming"'}} gap={4} alignItems="start">
-      <Box gridArea="leagues" {...panel} p={4} maxH={{base:"340px",xl:"calc(100vh - 150px)"}} overflowY="auto"><Flex justify="space-between" align="center" mb={4}><Heading size="sm" color="#edf4fa">Ligler</Heading><Text color="#71879e" fontSize="xs">{competitionNames.length}</Text></Flex>{leagueList(domestic,"POPÜLER LİGLER","#54c8b9")}{europe.length>0&&leagueList(europe,"AVRUPA KUPALARI","#f1c46c")}</Box>
-      <Stack gridArea="center" gap={4} minW={0}><Box minH={{base:"260px",md:"310px"}} className="dashboard-hero" rounded="2xl" overflow="hidden" position="relative" border="1px solid #27415a" bgImage="linear-gradient(90deg,rgba(7,18,32,.96) 0%,rgba(7,18,32,.78) 48%,rgba(7,18,32,.10) 100%),url('/elo-stadium-hero.png')" bgSize="cover" bgPosition="center 42%" boxShadow="0 18px 44px rgba(0,0,0,.25)"><Flex position="absolute" inset={0} direction="column" justify="space-between" p={{base:5,md:7}}><Flex justify="space-between" align="start"><Badge className="hero-rank" bg="#e9bd61" color="#19263a" px={3} py={1.5} rounded="full" fontSize="10px" fontWeight="900">ELO SIRALAMASI · 1.</Badge><Text color="#d5e2ed" fontSize="xs">Güncel lider</Text></Flex><Box maxW="450px"><Text color="#70d8c9" fontSize="xs" fontWeight="900" letterSpacing=".15em">EN YÜKSEK ELO PUANI</Text><HStack gap={3} mt={2} align="center"><TeamCrest name={leader?.team||"Futbol"} size={52}/><Heading color="white" size={{base:"2xl",md:"3xl"}}>{leader?.team||"Takım bekleniyor"}</Heading></HStack><Flex align="end" gap={3} mt={3}><Text color="white" fontWeight="900" fontSize={{base:"4xl",md:"5xl"}} lineHeight="1">{hydrated&&leader?Math.round(leader.elo):"—"}</Text><Text color="#c5d4e1" fontSize="sm" pb={1}>Elo puanı</Text></Flex><Text color="#c4d2df" fontSize="sm" mt={3}>{leader?.country||"Dünya sıralaması"} · {leader?.matches||0} maçlık temel veri</Text></Box></Flex></Box><Box {...panel} p={{base:4,md:5}}><Flex justify="space-between" align="center" mb={2}><Box><Text color="#54c8b9" fontSize="10px" fontWeight="900" letterSpacing=".14em">GÜNCEL GÜÇ LİSTESİ</Text><Heading size="md" color="#edf4fa" mt={1}>Elo sıralaması</Heading></Box><Link asChild color="#6bd4c4" fontSize="xs" fontWeight="800"><NextLink href="/elo">Tüm liste →</NextLink></Link></Flex>{ranking.slice(0,8).map(rankCard)}</Box></Stack>
-      <Box gridArea="upcoming" {...panel} p={4}><Flex justify="space-between" align="center" mb={3}><Box><Text color="#54c8b9" fontSize="10px" fontWeight="900" letterSpacing=".14em">TAKVİM</Text><Heading size="md" color="#edf4fa" mt={1}>Yaklaşan maçlar</Heading></Box><Badge className="status-pill status-info" colorPalette="blue" variant="subtle">{upcoming.length}</Badge></Flex>{upcoming.map(fixtureCard)}{!upcoming.length&&<Text py={8} color="#8ea3b9" textAlign="center" fontSize="sm">Yaklaşan maç yok. Fikstür ekleyebilirsin.</Text>}<Link asChild display="block" pt={4} color="#68d3c4" fontSize="sm" fontWeight="800" borderTop="1px solid #223449"><NextLink href="/matches">Maç takvimini aç →</NextLink></Link></Box>
-    </Grid>
-  </Stack>;
+export default async function HomePage() {
+  const [user, snapshot] = await Promise.all([getCurrentPublicUser(), Promise.resolve().then(getLandingData)]);
+  return <Landing snapshot={snapshot} signedIn={Boolean(user)} />;
 }

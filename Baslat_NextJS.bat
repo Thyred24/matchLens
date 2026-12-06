@@ -13,7 +13,7 @@ if not exist "node_modules" (
   echo Next.js ve Chakra UI ilk kez yukleniyor. Internet baglantisi gerekli.
   call npm install
   if errorlevel 1 (
-    echo Bagimliliklar yuklenemedi. Node.js 20.9 veya ustunu ve internet baglantisini kontrol et.
+    echo Bagimliliklar yuklenemedi. Node.js 24.15 veya ustunu ve internet baglantisini kontrol et.
     pause
     exit /b 1
   )

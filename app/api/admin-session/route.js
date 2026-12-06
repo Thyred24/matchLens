@@ -1,10 +1,13 @@
 import { ADMIN_COOKIE, cookieOptions, isAdminRequest, makeAdminToken, passwordMatches } from "@/lib/admin-auth";
+import { userFromRequest } from "@/lib/server/auth/session";
 
 export const dynamic="force-dynamic";
 const configured=()=>Boolean(process.env.APP_ADMIN_PASSWORD&&process.env.APP_SESSION_SECRET&&process.env.SUPABASE_URL&&process.env.SUPABASE_SECRET_KEY);
 
 export async function GET(request){
-  return Response.json({configured:configured(),authenticated:isAdminRequest(request)},{headers:{"Cache-Control":"no-store"}});
+  // A signed-in MatchLens administrator (role: admin) has the same data-management rights as the legacy admin password.
+  const roleAdmin=(await userFromRequest(request))?.role==="admin";
+  return Response.json({configured:configured(),authenticated:isAdminRequest(request)||(roleAdmin&&Boolean(process.env.SUPABASE_URL&&process.env.SUPABASE_SECRET_KEY)),roleAdmin},{headers:{"Cache-Control":"no-store"}});
 }
 
 export async function POST(request){
