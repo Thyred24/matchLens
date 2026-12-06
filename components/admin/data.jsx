@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Icon } from "@/components/ui/icons";
 import { Alert, EmptyState, Stat } from "@/components/ui";
 import { formatDateTime, relativeTime } from "@/lib/ui-format";
-import { useAdminFetch } from "./shared";
+import { adminSend, useAdminFetch } from "./shared";
 
 const ISSUE_FILTERS = [["all", "Tümü"], ["missing_score", "Skor eksik"], ["duplicate", "Çift kayıt"], ["late_result", "Gecikmiş sonuç"], ["interrupted", "Ertelenen / iptal"]];
 
@@ -12,6 +12,15 @@ export function AdminData() {
   const sync = useAdminFetch("/api/admin/sync");
   const quality = useAdminFetch("/api/admin/data-quality");
   const [filter, setFilter] = useState("all");
+  const [run, setRun] = useState({ busy: false, tone: "", text: "" });
+  const syncNow = async () => {
+    setRun({ busy: true, tone: "", text: "" });
+    try {
+      const r = await adminSend("/api/admin/football-sync", "POST", {});
+      setRun({ busy: false, tone: r.failed ? "warning" : "success", text: `${r.from} – ${r.to}: ${r.matches} maç güncellendi (${r.results} sonuçlu)${r.failed ? `, ${r.failed}/${r.requests} istek başarısız` : ""}${r.stoppedEarly ? "; süre sınırı nedeniyle kısmi" : ""}.` });
+      sync.reload(); quality.reload();
+    } catch (error) { setRun({ busy: false, tone: "danger", text: error.message }); }
+  };
   const s = sync.data, q = quality.data;
   const issues = q?.issues?.filter((issue) => filter === "all" || issue.type === filter) || [];
 
@@ -19,9 +28,13 @@ export function AdminData() {
     <div className="stack stack-lg">
       <section className="card card--pad reveal" aria-labelledby="sync-history-title">
         <div className="card-head">
-          <div><span className="eyebrow">SportScore eşitlemesi</span><h2 id="sync-history-title" className="h2">Eşitleme durumu</h2><p>Eşitleme yerel makinede <span className="code">npm.cmd run sync:football</span> ile çalışır; panel yalnızca sonuçları okur.</p></div>
-          <button type="button" className="btn btn--sm" onClick={() => { sync.reload(); quality.reload(); }} disabled={sync.loading}><Icon name="refresh" /> Yenile</button>
+          <div><span className="eyebrow">SportScore eşitlemesi</span><h2 id="sync-history-title" className="h2">Eşitleme durumu</h2><p>{s?.source === "supabase" ? "Canlı sitede veriler Supabase'de tutulur; zamanlanmış görev her 15 dakikada son günleri SportScore'dan çeker." : <>Yerel kurulumda eşitleme <span className="code">npm run sync:football</span> ile çalışır.</>}</p></div>
+          <div className="row" style={{ "--gap": "8px" }}>
+            <button type="button" className="btn btn--sm" onClick={() => { sync.reload(); quality.reload(); }} disabled={sync.loading}><Icon name="refresh" /> Yenile</button>
+            <button type="button" className="btn btn--primary btn--sm" onClick={syncNow} disabled={run.busy}>{run.busy ? <><span className="spinner" /> Eşitleniyor…</> : <><Icon name="download" /> Şimdi eşitle</>}</button>
+          </div>
         </div>
+        {run.text && <div style={{ marginBottom: 12 }}><Alert tone={run.tone}>{run.text}</Alert></div>}
         {!s ? (sync.error ? <Alert tone="danger">{sync.error}</Alert> : <div className="skeleton skeleton--block" />) : !s.available ? (
           <EmptyState icon="database" title="Eşitleme veritabanı yok">{s.reason}</EmptyState>
         ) : (

@@ -32,8 +32,9 @@
 @media (max-width: 600px) { .lh__cta { display: none; } .lh__toggle { display: inline-flex; } .lh__brand img { height: 28px; } }
 
 /* -------------------------------------------------------------- Hero */
-.hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.02fr); align-items: center; gap: clamp(28px, 5vw, 72px); padding-top: clamp(36px, 7vw, 88px); padding-bottom: clamp(40px, 6vw, 80px); }
-@media (max-width: 1080px) { .hero { grid-template-columns: minmax(0, 1fr); } }
+.hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.02fr); align-items: center; align-content: center; gap: clamp(28px, 5vw, 72px); min-height: min(calc(100svh - 84px), 860px); padding-top: clamp(20px, 3vw, 40px); padding-bottom: clamp(28px, 4vw, 56px); }
+@media (max-height: 760px) and (min-width: 1081px) { .hero { min-height: 0; } }
+@media (max-width: 1080px) { .hero { grid-template-columns: minmax(0, 1fr); min-height: 0; } }
 .rise { animation: ml-fade-up 0.9s var(--ease) both; animation-delay: calc(0.08s + var(--i, 0) * 0.1s); }
 .hero__copy { display: flex; flex-direction: column; gap: 24px; }
 .hero__chip { display: inline-flex; align-items: center; gap: 10px; align-self: flex-start; padding: 7px 14px 7px 9px; border: 1px solid var(--line-2); border-radius: 999px; background: rgba(255, 255, 255, 0.8); color: var(--text-2); font-size: 13px; font-weight: 550; box-shadow: var(--shadow-xs); }
@@ -51,7 +52,7 @@
 .hero__ticks li { display: inline-flex; align-items: center; gap: 7px; }
 .hero__ticks svg { width: 17px; height: 17px; color: var(--brand); }
 
-.hero__visual { position: relative; min-height: 600px; display: grid; place-items: center; padding: 70px 0 40px; }
+.hero__visual { position: relative; min-height: 540px; display: grid; place-items: center; padding: 56px 0 24px; }
 .pitch { position: absolute; inset: 0; display: grid; place-items: center; perspective: 1400px; pointer-events: none; }
 .pitch__svg { width: 135%; max-width: none; transform: translateY(30%) rotateX(62deg) rotateZ(-10deg); transform-origin: 50% 50%; filter: drop-shadow(0 40px 60px rgba(11, 27, 43, 0.14)); }
 .pitch__lines > * { stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw 2.2s var(--ease) forwards; }

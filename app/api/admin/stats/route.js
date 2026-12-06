@@ -3,6 +3,7 @@ import { getAuthStore, supabaseConfig } from "@/lib/server/auth/store.mjs";
 import { errorResponse, guardApi, json } from "@/lib/server/auth/session";
 import { membershipOf } from "@/lib/plans.mjs";
 import { openExistingFootballDatabase, readSyncOverview } from "@/lib/server/admin-data.mjs";
+import { cloudSyncOverview, footballCloudConfig } from "@/lib/server/football-cloud.mjs";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -30,6 +31,7 @@ export async function GET(request) {
     let sync = null;
     const db = openExistingFootballDatabase();
     if (db) { try { const overview = readSyncOverview(db); sync = { lastRun: overview.lastRun, lastSuccessfulRun: overview.lastSuccessfulRun, totals: overview.totals }; } finally { db.close(); } }
+    else if (footballCloudConfig()) { try { const overview = await cloudSyncOverview(); sync = { lastRun: overview.lastRun, lastSuccessfulRun: overview.lastSuccessfulRun, totals: overview.totals }; } catch { sync = null; } }
     return json({
       users: {
         total: users.length,

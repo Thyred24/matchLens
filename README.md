@@ -104,3 +104,12 @@ Premium kullanıcı giriş yaptıktan sonra tuttuğu takımı seçer (Hesabım'd
 ### Yönetim paneli
 
 Panel menüde görünmez; yöneticiler `/admin` adresinden veya *Hesabım → Yönetim paneli* düğmesinden girer, diğer kullanıcılar 404 görür. Kullanıcı düzenleme penceresinden Premium verme/geri alma (süreli veya süresiz), en fazla 2 özel rozet (Kurucu Üye, Erken Destekçi, Beta Katılımcısı, Topluluk Elçisi, Fikir Ortağı, MatchLens Onur Üyesi; yalnızca Premium ve yöneticiler), engelleme ve kalıcı silme yapılır. Veri yönetimi sayfası `/admin/settings` altına taşındı. Tüm işlemler denetim kaydına yazılır.
+
+## Canlıya alma (Vercel gibi sunucusuz ortamlar)
+
+Yerel `data/football.sqlite` dosyası depoya girmez (`.gitignore`) ve Vercel'de disk yazılamaz; bu yüzden canlı sitede maç verisi Supabase'deki `football_matches` aynasından okunur. Uygulama önce yerel SQLite'a, yoksa Supabase'e bakar (`lib/server/football-source.mjs`).
+
+1. Supabase SQL Editor'da sırasıyla çalıştırın: `supabase/auth-setup.sql`, `supabase/premium-setup.sql`, `supabase/football-setup.sql`.
+2. Vercel → Settings → Environment Variables: `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `APP_SESSION_SECRET` (en az 32 karakter), `APP_ADMIN_EMAILS`, `CRON_SECRET` (en az 16 karakter), isteğe bağlı `RESEND_API_KEY`, `APP_MAIL_FROM`, `APP_BASE_URL`. Ardından yeniden deploy edin.
+3. Mevcut yerel verileri bir kez aktarın: `.env.local` içinde `SUPABASE_URL` ve `SUPABASE_SECRET_KEY` varken `npm run push:football`.
+4. Güncel tutma: `.github/workflows/football-sync.yml` her 15 dakikada `/api/cron/sync-football` adresini çağırır. GitHub deposunda Settings → Secrets and variables → Actions altına `SITE_URL` (ör. `https://site.vercel.app`) ve `CRON_SECRET` ekleyin. Vercel Hobby planı zamanlanmış görevleri günde bir kez çalıştırdığı için `vercel.json` içindeki görev yalnızca yedektir. Yönetim → Veri akışı sayfasındaki “Şimdi eşitle” düğmesi aynı eşitlemeyi elle başlatır.

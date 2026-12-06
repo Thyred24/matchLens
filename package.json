@@ -7,9 +7,10 @@
     "build": "next build",
     "start": "next start -p 8765",
     "sync:football": "node scripts/sync-football.mjs",
+    "push:football": "node scripts/push-football-cloud.mjs",
     "test:football": "node --test tests/football-sync.test.mjs tests/football-model.test.mjs tests/model-comparison.test.mjs",
-    "test:auth": "node --test tests/auth.test.mjs tests/premium.test.mjs",
-    "test": "node --test tests/football-sync.test.mjs tests/football-model.test.mjs tests/model-comparison.test.mjs tests/auth.test.mjs tests/premium.test.mjs"
+    "test:auth": "node --test tests/auth.test.mjs tests/premium.test.mjs tests/football-cloud.test.mjs",
+    "test": "node --test tests/football-sync.test.mjs tests/football-model.test.mjs tests/model-comparison.test.mjs tests/auth.test.mjs tests/premium.test.mjs tests/football-cloud.test.mjs"
   },
   "engines": {
     "node": ">=24.15.0"

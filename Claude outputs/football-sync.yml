@@ -1,0 +1,19 @@
+# Keeps the live site's match data fresh: calls the protected sync endpoint every 15 minutes.
+# Repository → Settings → Secrets and variables → Actions: add SITE_URL (https://your-site.vercel.app) and CRON_SECRET.
+name: SportScore sync
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Call sync endpoint
+        env:
+          SITE_URL: ${{ secrets.SITE_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$SITE_URL" ] || [ -z "$CRON_SECRET" ]; then echo "SITE_URL / CRON_SECRET secrets missing"; exit 1; fi
+          curl --fail-with-body -sS --max-time 90 -H "Authorization: Bearer $CRON_SECRET" "${SITE_URL%/}/api/cron/sync-football"
