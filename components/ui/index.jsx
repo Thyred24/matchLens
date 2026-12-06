@@ -146,3 +146,27 @@ export function Forbidden({ title = "Bu alana erişim yetkiniz yok", children })
     </div>
   );
 }
+
+/** Numbered pager for client-side lists. `page` is 1-based. */
+export function TablePager({ page, pageSize, total, onPage, label = "kayıt" }) {
+  const pages = Math.max(1, Math.ceil((total || 0) / pageSize));
+  if (total <= pageSize) return null;
+  const start = (page - 1) * pageSize + 1, end = Math.min(total, page * pageSize);
+  const nums = [];
+  for (let p = 1; p <= pages; p += 1) if (p === 1 || p === pages || Math.abs(p - page) <= 1) nums.push(p);
+  const items = [];
+  nums.forEach((p, i) => { if (i && p - nums[i - 1] > 1) items.push(`gap-${p}`); items.push(p); });
+  const go = (p) => { onPage(Math.min(pages, Math.max(1, p))); };
+  return (
+    <nav className="tpager" aria-label="Sayfalar">
+      <span className="tpager__info">{start}–{end} / {total} {label}</span>
+      <div className="tpager__pages">
+        <button type="button" className="tpager__btn" disabled={page <= 1} onClick={() => go(page - 1)} aria-label="Önceki sayfa"><Icon name="chevronLeft" /></button>
+        {items.map((p) => typeof p === "string" ? <span key={p} className="tpager__gap">…</span> : (
+          <button key={p} type="button" className="tpager__btn" aria-current={p === page ? "page" : undefined} onClick={() => go(p)}>{p}</button>
+        ))}
+        <button type="button" className="tpager__btn" disabled={page >= pages} onClick={() => go(page + 1)} aria-label="Sonraki sayfa"><Icon name="chevronRight" /></button>
+      </div>
+    </nav>
+  );
+}

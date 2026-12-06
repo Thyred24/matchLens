@@ -265,9 +265,9 @@ function AnalysisContent() {
               {ms.isPremium ? <div className="grid-2" style={{ "--gap": "22px", alignItems: "start" }}>
                 <ScoreHeatmap grid={grid} home={match.home} away={match.away} />
                 <div className="stack">
-                  <div className="metric-tiles">
-                    <div className="metric-tile"><small>Beklenen gol</small><strong>{forecast.lh.toFixed(2)} – {forecast.la.toFixed(2)}</strong></div>
-                    <div className="metric-tile"><small>En olası skor</small><strong>{forecast.exact.x} – {forecast.exact.y}</strong></div>
+                  <div className="metric-tiles metric-tiles--goals">
+                    <div className="metric-tile"><small>Beklenen gol</small><strong>{forecast.lh.toFixed(2)}<em>–</em>{forecast.la.toFixed(2)}</strong><span className="truncate">{match.home} · {match.away}</span></div>
+                    <div className="metric-tile"><small>En olası skor</small><strong>{forecast.exact.x}<em>–</em>{forecast.exact.y}</strong><span>Isı haritasında koyu hücre</span></div>
                   </div>
                   <ScoreBars grid={grid} limit={5} />
                 </div>

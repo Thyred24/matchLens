@@ -2,7 +2,7 @@
 
 import NextLink from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { PageHead, EmptyState, SectionHead, ProbBar } from "@/components/ui";
+import { PageHead, EmptyState, SectionHead, ProbBar, TablePager } from "@/components/ui";
 import { Icon } from "@/components/ui/icons";
 import { TeamCrest } from "@/components/team-crest";
 import { PremiumGate, useMembership } from "@/components/membership";
@@ -45,6 +45,8 @@ export default function PredictionsPage() {
   const [status, setStatus] = useState("all");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
+  const [page, setPage] = useState(1);
+  useEffect(() => { setPage(1); }, [tab, q, league, kind, status, from, to]);
 
   useEffect(() => {
     if (!ms.isPremium) return;
@@ -156,7 +158,7 @@ export default function PredictionsPage() {
                 <table className="table" style={{ minWidth: 860 }}>
                   <thead><tr><th>Maç</th><th>Tür</th><th>Seçim</th><th>Maç sonucu</th><th>Durum</th><th>Kaydedilme</th></tr></thead>
                   <tbody>
-                    {visible.map((p) => (
+                    {visible.slice((page - 1) * 10, page * 10).map((p) => (
                       <tr key={p.id}>
                         <td>
                           <NextLink href={`/analysis?id=${encodeURIComponent(p.matchId)}`} className="match-cell"><TeamCrest name={p.home} size={24} appearance="tile" /><span>{p.home}</span><em>vs</em><TeamCrest name={p.away} size={24} appearance="tile" /><span>{p.away}</span></NextLink>
@@ -171,6 +173,7 @@ export default function PredictionsPage() {
                     ))}
                   </tbody>
                 </table>
+                <TablePager page={page} pageSize={10} total={visible.length} onPage={setPage} label="kayıt" />
               </div>
             ) : (
               <EmptyState icon="bookmark" title={scoped.length ? "Filtreyle eşleşen kayıt yok" : "Henüz kayıt yok"} actions={<NextLink href="/matches" className="btn btn--primary btn--sm">Maçlara git</NextLink>}>

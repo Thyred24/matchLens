@@ -1,13 +1,13 @@
 "use client";
 
 import NextLink from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { backfillCompletedForecasts, competitionNames, evaluateMarket, formatDate, getAllMatches } from "@/lib/football";
 import { compareCompletedModels } from "@/lib/model-comparison";
 import { useFootballStore } from "@/components/store";
 import { TeamCrest } from "@/components/team-crest";
 import { Icon } from "@/components/ui/icons";
-import { Alert, EmptyState, PageHead, ProbBar, SectionHead } from "@/components/ui";
+import { Alert, EmptyState, PageHead, ProbBar, SectionHead, TablePager } from "@/components/ui";
 import { HitStrip, Ring } from "@/components/ui/viz";
 import { PremiumGate, useMembership } from "@/components/membership";
 import { downloadCsv } from "@/lib/csv";
@@ -64,6 +64,8 @@ export default function PerformancePage() {
   const { fixtures, forecasts, results, hydrated } = useFootballStore();
   const ms = useMembership();
   const [market, setMarket] = useState("all");
+  const [page, setPage] = useState(1);
+  const PAGE_SIZE = 10;
   const [from, setFrom] = useState(""),
     [to, setTo] = useState(""),
     [competition, setCompetition] = useState("all"),
@@ -132,6 +134,8 @@ export default function PerformancePage() {
     }
     return [...map.values()].filter((g) => g.matches >= 3).map((g) => ({ ...g, accuracy: g.hits / g.matches })).sort((a, b) => b.accuracy - a.accuracy || b.matches - a.matches);
   })();
+  useEffect(() => { setPage(1); }, [tab, from, to, competition, market]);
+  const pageOf = (list) => list.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
   const clear = () => { setFrom(""); setTo(""); setCompetition("all"); setMarket("all"); };
   const filtered = Boolean(from || to || competition !== "all" || market !== "all");
   const preMatchCount = records.filter((r) => r.predictionType !== "backtest").length;
@@ -273,7 +277,7 @@ export default function PerformancePage() {
               <table className="table" style={{ minWidth: 900 }}>
                 <thead><tr><th>Tarih / turnuva</th><th>Maç / skor</th><th>Gerçek sonuç</th><th>Yeni sistem 1X2</th><th>Muhtemel tahmin</th><th>Zor alternatif</th></tr></thead>
                 <tbody>
-                  {comparisonRows.map((row) => {
+                  {pageOf(comparisonRows).map((row) => {
                     const actual = Number(row.result.homeGoals) > Number(row.result.awayGoals) ? "Ev sahibi" : Number(row.result.homeGoals) < Number(row.result.awayGoals) ? "Deplasman" : "Beraberlik";
                     return (
                       <tr key={row.matchId}>
@@ -288,6 +292,7 @@ export default function PerformancePage() {
                   })}
                 </tbody>
               </table>
+              <TablePager page={page} pageSize={PAGE_SIZE} total={comparisonRows.length} onPage={setPage} label="maç" />
             </div>
           ) : (
             <EmptyState icon="chart" title={hydrated ? "Değerlendirilecek maç yok" : "Yükleniyor…"} actions={filtered ? <button type="button" className="btn btn--sm" onClick={clear}>Filtreleri temizle</button> : null}>
@@ -299,7 +304,7 @@ export default function PerformancePage() {
             <table className="table" style={{ minWidth: 800 }}>
               <thead><tr><th>Tarih / turnuva</th><th>Maç / skor</th><th>Muhtemel tahmin · yeni sistem</th><th>Zor alternatif · yeni sistem</th></tr></thead>
               <tbody>
-                {displayRecords.map((r) => {
+                {pageOf(displayRecords).map((r) => {
                   const cell = (key) => {
                     const pick = r.forecast?.[key], hit = r.result ? evaluateMarket(pick?.market, r, r.result) : null;
                     return (
@@ -330,6 +335,7 @@ export default function PerformancePage() {
                 })}
               </tbody>
             </table>
+            <TablePager page={page} pageSize={PAGE_SIZE} total={displayRecords.length} onPage={setPage} label="kayıt" />
           </div>
         ) : (
           <EmptyState icon="layers" title="Tahmin kaydı yok">

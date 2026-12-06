@@ -31,14 +31,14 @@ function crumbsFor(path) {
 }
 
 // The admin panel is intentionally not linked here: administrators open /admin directly or from their account page.
-function NavLinks({ active, isPremium }) {
+function NavLinks({ active, isPremium, isAdmin }) {
   return (
     <>
       {groups.map(([label, links]) => (
         <div key={label} className="side-group">
           <span className="sidebar__label">{label}</span>
           <nav className="sidebar__nav" aria-label={label}>
-            {links.map(([href, text, icon, premiumOnly]) => (
+            {links.filter(([href]) => !(isAdmin && href === "/premium")).map(([href, text, icon, premiumOnly]) => (
               <NextLink key={href} href={href} className="side-link" aria-current={active(href) ? "page" : undefined}>
                 <span className="side-link__icon"><Icon name={icon} /></span>{text}
                 {premiumOnly && !isPremium && <span className="side-link__lock" title="Premium"><Icon name="lock" /></span>}
@@ -109,7 +109,7 @@ export function AppShell({ user, children }) {
           <button type="button" className="side-search" onClick={() => setPaletteOpen(true)}>
             <Icon name="search" /><span>Hızlı ara</span><kbd>Ctrl K</kbd>
           </button>
-          <NavLinks active={active} isPremium={isPremium} />
+          <NavLinks active={active} isPremium={isPremium} isAdmin={membership?.isAdmin} />
           {!isPremium && <NextLink href="/premium" className="upsell-card"><span><Icon name="sparkles" /> Premium</span><strong>Tüm ligler, ısı haritası ve kişisel tahminler</strong><em>Ayda 99 TL · Planları gör</em></NextLink>}
           <LiveCard />
         </div>
@@ -138,10 +138,10 @@ export function AppShell({ user, children }) {
               </button>
               {menuOpen && (
                 <div className="user-menu__panel" role="menu">
-                  <div className="user-menu__head"><strong>{user?.name}</strong><span>{user?.email}</span><div style={{ marginTop: 8 }}><PlanBadge membership={membership} size="sm" /></div></div>
+                  <div className="user-menu__head"><strong>{user?.name}</strong><span className="user-menu__email">{user?.email}</span><div className="user-menu__badges"><PlanBadge membership={membership} size="sm" /></div></div>
                   <NextLink className="menu-item" role="menuitem" href="/account"><Icon name="user" /> Hesabım</NextLink>
                   <NextLink className="menu-item" role="menuitem" href="/predictions"><Icon name="bookmark" /> Kişisel Tahminlerim</NextLink>
-                  <NextLink className="menu-item" role="menuitem" href="/premium"><Icon name="sparkles" /> {isPremium && !membership?.trial ? "Planım" : "Premium'a geç"}</NextLink>
+                  {!membership?.isAdmin && <NextLink className="menu-item" role="menuitem" href="/premium"><Icon name="sparkles" /> {isPremium && !membership?.trial ? "Planım" : "Premium'a geç"}</NextLink>}
                   <button type="button" className="menu-item" role="menuitem" onClick={() => { setMenuOpen(false); setFeedbackOpen(true); }}><Icon name="message" /> Geri bildirim gönder</button>
                   <hr className="divider" style={{ margin: "6px 0" }} />
                   <button type="button" className="menu-item menu-item--danger" role="menuitem" onClick={logout}><Icon name="logout" /> Çıkış yap</button>
@@ -156,7 +156,7 @@ export function AppShell({ user, children }) {
         {drawerOpen && (
           <div id="mobile-nav" className="mobile-nav">
             <button type="button" className="side-search" onClick={() => { setDrawerOpen(false); setPaletteOpen(true); }}><Icon name="search" /><span>Hızlı ara</span></button>
-            <NavLinks active={active} isPremium={isPremium} />
+            <NavLinks active={active} isPremium={isPremium} isAdmin={membership?.isAdmin} />
             <div className="side-group">
               <span className="sidebar__label">Hesap</span>
               <NextLink href="/account" className="side-link" aria-current={active("/account") ? "page" : undefined}><span className="side-link__icon"><Icon name="user" /></span>Hesabım</NextLink>
