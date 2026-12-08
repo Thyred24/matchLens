@@ -2,7 +2,8 @@
 
 import NextLink from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { backfillCompletedForecasts, competitionNames, evaluateMarket, formatDate, getAllMatches } from "@/lib/football";
+import { backfillCompletedForecasts, competitionNames, evaluateMarket, getAllMatches } from "@/lib/football";
+import { useI18n } from "@/components/i18n";
 import { compareCompletedModels } from "@/lib/model-comparison";
 import { useFootballStore } from "@/components/store";
 import { TeamCrest } from "@/components/team-crest";
@@ -34,35 +35,38 @@ const competitionKey = (value) =>
     .toLocaleLowerCase("tr")
     .replace(/(?:\s+|\b)(?:20\d{2}|2\d)[\s/\-–—]*(?:20\d{2}|2\d)\b/g, "")
     .replace(/[^a-z0-9]/g, "");
-const outcomeNames = { MS1: "Ev sahibi", Beraberlik: "Beraberlik", MS2: "Deplasman" };
+// Outcome keys → catalog keys (display only). Helpers take the i18n bundle `L` from useI18n().
+const outcomeNames = { MS1: "common.home_side", Beraberlik: "common.draw", MS2: "common.away_side" };
 
-function predictionLabel(probabilities) {
+function predictionLabel(L, probabilities) {
   if (!probabilities?.length) return "—";
   const index = probabilities.indexOf(Math.max(...probabilities));
   const key = ["MS1", "Beraberlik", "MS2"][index];
-  return `${outcomeNames[key]} · %${Math.round(probabilities[index] * 100)}`;
+  return `${L.t(outcomeNames[key])} · ${L.fmt.percent0(probabilities[index])}`;
 }
 
-function hitBadge(hit, waiting) {
-  if (waiting) return <span className="badge badge--neutral">Skor bekleniyor</span>;
-  if (hit === null || hit === undefined) return <span className="badge badge--neutral">Puanlanamadı</span>;
-  return hit ? <span className="badge badge--success">Tuttu</span> : <span className="badge badge--danger">Tutmadı</span>;
+function hitBadge(L, hit, waiting) {
+  if (waiting) return <span className="badge badge--neutral">{L.t("performance.awaitingScore")}</span>;
+  if (hit === null || hit === undefined) return <span className="badge badge--neutral">{L.t("performance.notScored")}</span>;
+  return hit ? <span className="badge badge--success">{L.t("performance.hit")}</span> : <span className="badge badge--danger">{L.t("performance.miss")}</span>;
 }
 
-function pickCell(pick) {
+function pickCell(L, pick, match) {
   return pick ? (
     <div className="pick-cell">
-      <b>{pick.market}</b>
-      <span>Olasılık %{(Number(pick.p || 0) * 100).toFixed(1)}</span>
-      {pick.confidence === "cautious" && <span className="text-amber">Sınırlı analiz</span>}
-      {hitBadge(pick.hit)}
+      <b>{L.market(pick.market, match)}</b>
+      <span>{L.t("performance.probability", { pct: L.fmt.percent(Number(pick.p || 0)) })}</span>
+      {pick.confidence === "cautious" && <span className="text-amber">{L.t("performance.limited")}</span>}
+      {hitBadge(L, pick.hit)}
     </div>
-  ) : <span className="subtle xs">Alternatif bulunamadı</span>;
+  ) : <span className="subtle xs">{L.t("performance.noAlt")}</span>;
 }
 
 export default function PerformancePage() {
   const { fixtures, forecasts, results, hydrated } = useFootballStore();
   const ms = useMembership();
+  const L = useI18n();
+  const { t, fmt } = L;
   const [market, setMarket] = useState("all");
   const [page, setPage] = useState(1);
   const PAGE_SIZE = 10;
@@ -107,11 +111,11 @@ export default function PerformancePage() {
   };
   const prematch = splitOf("prematch"), backtest = splitOf("backtest");
   const periodDates = allRows.map((row) => row.date).filter(Boolean).sort();
-  const period = periodDates.length ? `${formatDate(periodDates[0], { day: "numeric", month: "short", year: "numeric" })} – ${formatDate(periodDates.at(-1), { day: "numeric", month: "short", year: "numeric" })}` : "—";
+  const period = periodDates.length ? `${fmt.date(periodDates[0], { day: "numeric", month: "short", year: "numeric" })} – ${fmt.date(periodDates.at(-1), { day: "numeric", month: "short", year: "numeric" })}` : "—";
   const marketSummary = market === "all" ? null : (() => { const rated = comparisonRows.filter((r) => r.learnedMain?.hit === true || r.learnedMain?.hit === false); const hits = rated.filter((r) => r.learnedMain.hit).length; return { rated: rated.length, hits, rate: rated.length ? hits / rated.length : null }; })();
   const exportCsv = () => downloadCsv(`matchlens-performans-${new Date().toISOString().slice(0, 10)}.csv`, [
-    ["Tarih", "Turnuva", "Ev sahibi", "Deplasman", "Skor", "Kayıt türü", "Muhtemel tahmin", "Olasılık", "Sonuç", "Zor alternatif", "Olasılık", "Sonuç"],
-    ...comparisonRows.map((row) => [row.date, row.competition, row.home, row.away, `${row.result.homeGoals}-${row.result.awayGoals}`, typeById.get(String(row.matchId)) === "backtest" ? "Geriye dönük" : "Maç önü", row.learnedMain?.market || "", row.learnedMain ? (row.learnedMain.p * 100).toFixed(1) : "", row.learnedMain?.hit == null ? "Puanlanamadı" : row.learnedMain.hit ? "Tuttu" : "Tutmadı", row.learnedRisk?.market || "", row.learnedRisk ? (row.learnedRisk.p * 100).toFixed(1) : "", row.learnedRisk?.hit == null ? "Puanlanamadı" : row.learnedRisk.hit ? "Tuttu" : "Tutmadı"]),
+    t("performance.csvHead"),
+    ...comparisonRows.map((row) => [row.date, row.competition, row.home, row.away, `${row.result.homeGoals}-${row.result.awayGoals}`, typeById.get(String(row.matchId)) === "backtest" ? t("performance.backtestShort") : t("performance.prematchShort"), row.learnedMain?.market ? L.market(row.learnedMain.market, row) : "", row.learnedMain ? (row.learnedMain.p * 100).toFixed(1) : "", row.learnedMain?.hit == null ? t("performance.notScored") : row.learnedMain.hit ? t("performance.hit") : t("performance.miss"), row.learnedRisk?.market ? L.market(row.learnedRisk.market, row) : "", row.learnedRisk ? (row.learnedRisk.p * 100).toFixed(1) : "", row.learnedRisk?.hit == null ? t("performance.notScored") : row.learnedRisk.hit ? t("performance.hit") : t("performance.miss")]),
   ]);
   const comparisonById = new Map(comparisonRows.map((row) => [String(row.matchId), row]));
   const displayRecords = records.map((record) => {
@@ -122,13 +126,13 @@ export default function PerformancePage() {
   const learned = comparison && !comparison.unavailable ? comparison.models?.learned : null;
   // Display-only summaries built from the same evaluated rows (hit flags come from compareCompletedModels).
   const chronological = [...comparisonRows].reverse();
-  const recentHits = chronological.slice(-40).map((row) => ({ hit: row.learnedMain?.hit ?? null, title: `${row.home} – ${row.away} · ${row.learnedMain?.market || "—"}` }));
+  const recentHits = chronological.slice(-40).map((row) => ({ hit: row.learnedMain?.hit ?? null, title: `${row.home} – ${row.away} · ${row.learnedMain?.market ? L.market(row.learnedMain.market, row) : "—"}` }));
   const leagues = (() => {
     const map = new Map();
     for (const row of comparisonRows) {
       const hit = row.learnedMain?.hit;
       if (hit !== true && hit !== false) continue;
-      const g = map.get(row.competition) || { name: row.competition || "Diğer", hits: 0, matches: 0 };
+      const g = map.get(row.competition) || { name: row.competition || t("matches.other"), hits: 0, matches: 0 };
       g.matches += 1; if (hit) g.hits += 1;
       map.set(row.competition, g);
     }
@@ -143,45 +147,45 @@ export default function PerformancePage() {
   return (
     <div className="stack stack-lg">
       <PageHead
-        eyebrow="Tahmin performansı"
-        title="Seçilen model:"
-        accent="yeni sistem"
-        description="Ana tahmin ve zor alternatif aynı yeni model tarafından üretilir. Başarı oranlarını her zaman örnek sayısıyla birlikte okuyun."
+        eyebrow={t("performance.eyebrow")}
+        title={t("performance.title")}
+        accent={t("performance.accent")}
+        description={t("performance.description")}
         loading={!comparison}
         stats={learned ? [
-          { label: "Değerlendirilen maç", value: comparison.evaluationMatches, icon: "layers", hint: `${comparison.trainingMatches} eğitim maçı` },
-          { label: "Muhtemel tahmin", value: (learned.main.accuracy || 0) * 100, decimals: 1, prefix: "%", icon: "target", tone: "brand", hint: `${learned.main.hits}/${learned.main.matches} isabet` },
-          { label: "Brier skoru", value: learned.brier, decimals: 3, icon: "activity", hint: "Düşük olması iyi" },
-          { label: "Kapsanan dönem", text: period, icon: "calendar", hint: `Log-loss ${learned.logLoss?.toFixed(3)}` },
-        ] : comparison ? [{ label: "Değerlendirilen maç", text: "—", icon: "layers" }] : null}
+          { label: t("performance.statEvaluated"), value: comparison.evaluationMatches, icon: "layers", hint: t("performance.statTraining", { n: comparison.trainingMatches }) },
+          { label: t("performance.statMain"), value: (learned.main.accuracy || 0) * 100, decimals: 1, ...(L.locale === "tr" ? { prefix: "%" } : { suffix: "%" }), icon: "target", tone: "brand", hint: t("performance.statHits", { hits: learned.main.hits, n: learned.main.matches }) },
+          { label: t("performance.statBrier"), value: learned.brier, decimals: 3, icon: "activity", hint: t("performance.lowerBetter") },
+          { label: t("performance.statPeriod"), text: period, icon: "calendar", hint: t("performance.logLoss", { v: fmt.decimal(learned.logLoss, 3) }) },
+        ] : comparison ? [{ label: t("performance.statEvaluated"), text: "—", icon: "layers" }] : null}
       />
 
-      <Alert tone="neutral">Karşılaştırma dönemi sona erdi. Yeni sistem aktif tahmin modeli olarak kullanılıyor; eski ve hibrit model kodları gerektiğinde yeniden değerlendirmek için projede korunuyor.</Alert>
+      <Alert tone="neutral">{t("performance.ended")}</Alert>
 
       {ms.isPremium ? <div className="toolbar reveal" style={{ "--i": 1 }}>
-        <div className="field"><label htmlFor="perf-from">Başlangıç tarihi</label><input id="perf-from" className="input" type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></div>
-        <div className="field"><label htmlFor="perf-to">Bitiş tarihi</label><input id="perf-to" className="input" type="date" value={to} onChange={(e) => setTo(e.target.value)} /></div>
+        <div className="field"><label htmlFor="perf-from">{t("performance.fromDate")}</label><input id="perf-from" className="input" type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></div>
+        <div className="field"><label htmlFor="perf-to">{t("performance.toDate")}</label><input id="perf-to" className="input" type="date" value={to} onChange={(e) => setTo(e.target.value)} /></div>
         <div className="field field--grow">
-          <label htmlFor="perf-competition">Lig / turnuva</label>
+          <label htmlFor="perf-competition">{t("performance.leagueComp")}</label>
           <div className="select-wrap">
             <select id="perf-competition" className="select" value={competition} onChange={(e) => setCompetition(e.target.value)}>
-              <option value="all">Tüm ligler ve turnuvalar</option>
+              <option value="all">{t("performance.allLeagues")}</option>
               {options.map((x) => <option key={x}>{x}</option>)}
             </select>
           </div>
         </div>
         <div className="field">
-          <label htmlFor="perf-market">Pazar</label>
+          <label htmlFor="perf-market">{t("performance.market")}</label>
           <div className="select-wrap">
             <select id="perf-market" className="select" value={market} onChange={(e) => setMarket(e.target.value)}>
-              <option value="all">Tüm pazarlar</option>
-              {MARKET_FAMILIES.map((x) => <option key={x}>{x}</option>)}
+              <option value="all">{t("performance.allMarkets")}</option>
+              {MARKET_FAMILIES.map((x) => <option key={x} value={x}>{L.market(x)}</option>)}
             </select>
           </div>
         </div>
         <div className="toolbar__end">
-          <button type="button" className="btn btn--ghost" onClick={clear} disabled={!filtered}><Icon name="refresh" /> Temizle</button>
-          <button type="button" className="btn" onClick={exportCsv} disabled={!comparisonRows.length}><Icon name="download" /> CSV rapor</button>
+          <button type="button" className="btn btn--ghost" onClick={clear} disabled={!filtered}><Icon name="refresh" /> {t("performance.clear")}</button>
+          <button type="button" className="btn" onClick={exportCsv} disabled={!comparisonRows.length}><Icon name="download" /> {t("performance.csv")}</button>
         </div>
       </div> : null}
 
@@ -193,140 +197,140 @@ export default function PerformancePage() {
         <>
           <section className="card reveal" style={{ "--i": 2 }} aria-labelledby="perf-model-title">
             <div style={{ padding: "22px 24px 0" }}>
-              <SectionHead eyebrow="Seçili modelin performansı" title="Yeni sistem · geçmiş maçlar" id="perf-model-title" description={`${comparison.trainingMatches} eğitim maçı · ${comparison.evaluationMatches} değerlendirilen maç`} action={<span className="badge badge--success badge--dot">Aktif model</span>} />
+              <SectionHead eyebrow={t("performance.modelEyebrow")} title={t("performance.modelTitle")} id="perf-model-title" description={t("performance.modelDesc", { training: comparison.trainingMatches, evaluated: comparison.evaluationMatches })} action={<span className="badge badge--success badge--dot">{t("performance.activeModel")}</span>} />
             </div>
             <div className="perf-hero">
               <div className="perf-gauge">
-                <Ring value={learned?.main?.accuracy} size={150} stroke={12} label="isabet" />
-                <h3>Muhtemel tahmin</h3>
+                <Ring value={learned?.main?.accuracy} size={150} stroke={12} label={t("performance.hitRate")} />
+                <h3>{t("performance.mainPick")}</h3>
                 <span className="perf-gauge__count">{learned?.main?.hits ?? 0} / {learned?.main?.matches ?? 0}</span>
-                <p>Yeni modelin ana pazar seçimi.{learned?.main?.cautious > 0 ? ` ${learned.main.cautious} tahmin temkinli analiz.` : ""}</p>
+                <p>{t("performance.mainText")}{learned?.main?.cautious > 0 ? t("performance.cautiousN", { n: learned.main.cautious }) : ""}</p>
               </div>
               <div className="perf-gauge">
-                <Ring value={learned?.risk?.accuracy} size={150} stroke={12} tone="amber" label="isabet" />
-                <h3>Zor alternatif</h3>
+                <Ring value={learned?.risk?.accuracy} size={150} stroke={12} tone="amber" label={t("performance.hitRate")} />
+                <h3>{t("performance.riskPick")}</h3>
                 <span className="perf-gauge__count">{learned?.risk?.hits ?? 0} / {learned?.risk?.matches ?? 0}</span>
-                <p>Ana tahmini destekleyen daha zor seçenek.{learned?.risk?.cautious > 0 ? ` ${learned.risk.cautious} tahmin temkinli analiz.` : ""}</p>
+                <p>{t("performance.riskText")}{learned?.risk?.cautious > 0 ? t("performance.cautiousN", { n: learned.risk.cautious }) : ""}</p>
               </div>
               <div className="perf-gauge">
-                <Ring value={learned?.matches ? learned.accuracy : null} size={150} stroke={12} tone="blue" label="doğru sonuç" />
-                <h3>Maç sonucu (1X2)</h3>
+                <Ring value={learned?.matches ? learned.accuracy : null} size={150} stroke={12} tone="blue" label={t("performance.correct")} />
+                <h3>{t("performance.oneXtwo")}</h3>
                 <span className="perf-gauge__count">{learned?.hits ?? 0} / {learned?.matches ?? 0}</span>
-                <p>En yüksek olasılıklı sonucun gerçekleşme oranı.</p>
+                <p>{t("performance.oneXtwoText")}</p>
               </div>
             </div>
           </section>
 
           <section className="card card--pad-lg reveal" style={{ "--i": 3 }} aria-labelledby="perf-split-title">
-            <SectionHead eyebrow="Kayıt türü" title="Maç önü kayıtlar ve geriye dönük test" id="perf-split-title" description={`Muhtemel tahmin isabeti · kapsanan dönem: ${period}. Maç önü kayıtlar skor gelmeden saklanan tahminlerdir; geriye dönük test, model kurulmadan önce oynanmış maçlarda aynı yöntemin denenmesidir.`} />
+            <SectionHead eyebrow={t("performance.typeEyebrow")} title={t("performance.typeTitle")} id="perf-split-title" description={t("performance.typeDesc", { period })} />
             <div className="split-cards">
-              {[["Maç önü kaydedilen", prematch, "info"], ["Geriye dönük test", backtest, "warning"]].map(([title, x, tone]) => (
+              {[[t("performance.prematchSaved"), prematch, "info"], [t("performance.backtest"), backtest, "warning"]].map(([title, x, tone]) => (
                 <div key={title} className="split-card">
                   <span className={`badge badge--${tone}`}>{title}</span>
-                  <strong className="split-card__rate">{x.rate == null ? "—" : `%${(x.rate * 100).toFixed(1)}`}</strong>
-                  <span className="split-card__n">{x.hits} / {x.rated} isabet · {x.matches} maç</span>
-                  <span className="subtle xs">{x.from ? `${formatDate(x.from, { day: "numeric", month: "short" })} – ${formatDate(x.to, { day: "numeric", month: "short", year: "numeric" })}` : "Henüz kayıt yok"}</span>
-                  {x.rated > 0 && x.rated < 30 && <span className="text-amber xs">Örnek sayısı az; oranı temkinli okuyun.</span>}
+                  <strong className="split-card__rate">{x.rate == null ? "—" : fmt.percent(x.rate)}</strong>
+                  <span className="split-card__n">{t("performance.splitN", { hits: x.hits, rated: x.rated, n: x.matches })}</span>
+                  <span className="subtle xs">{x.from ? `${fmt.date(x.from, { day: "numeric", month: "short" })} – ${fmt.date(x.to, { day: "numeric", month: "short", year: "numeric" })}` : t("performance.noRecords")}</span>
+                  {x.rated > 0 && x.rated < 30 && <span className="text-amber xs">{t("performance.smallSample")}</span>}
                 </div>
               ))}
             </div>
           </section>
 
-          {ms.isPremium && marketSummary && <Alert tone="info">{market} pazarında muhtemel tahmin: {marketSummary.hits}/{marketSummary.rated} isabet{marketSummary.rate != null ? ` · %${(marketSummary.rate * 100).toFixed(1)}` : ""}.</Alert>}
+          {ms.isPremium && marketSummary && <Alert tone="info">{t("performance.marketSummary", { market: L.market(market), hits: marketSummary.hits, rated: marketSummary.rated, rate: marketSummary.rate != null ? ` · ${fmt.percent(marketSummary.rate)}` : "" })}</Alert>}
 
           {ms.isPremium ? <div className="grid-2" style={{ "--gap": "18px", alignItems: "start" }}>
             <section className="card card--pad-lg reveal" style={{ "--i": 3 }} aria-labelledby="perf-recent-title">
-              <SectionHead eyebrow="Zaman çizelgesi" title={`Son ${recentHits.length} muhtemel tahmin`} id="perf-recent-title" description="Soldan sağa eskiden yeniye. Yeşil tuttu, kırmızı tutmadı." />
-              {recentHits.length ? <HitStrip items={recentHits} /> : <p className="subtle small">Bu filtrelerde değerlendirilmiş maç yok.</p>}
+              <SectionHead eyebrow={t("performance.timeline")} title={t("performance.lastN", { n: recentHits.length })} id="perf-recent-title" description={t("performance.timelineDesc")} />
+              {recentHits.length ? <HitStrip items={recentHits} /> : <p className="subtle small">{t("performance.noFiltered")}</p>}
               {recentHits.length > 0 && <div className="metric-tiles" style={{ marginTop: 18 }}>
-                <div className="metric-tile"><small>Bu aralıkta isabet</small><strong>{recentHits.filter((x) => x.hit === true).length} / {recentHits.filter((x) => x.hit != null).length}</strong></div>
-                <div className="metric-tile"><small>Brier skoru</small><strong>{learned?.brier?.toFixed(3) ?? "—"}</strong><span>Düşük olması iyi</span></div>
-                <div className="metric-tile"><small>Log-loss</small><strong>{learned?.logLoss?.toFixed(3) ?? "—"}</strong><span>Düşük olması iyi</span></div>
+                <div className="metric-tile"><small>{t("performance.rangeHits")}</small><strong>{recentHits.filter((x) => x.hit === true).length} / {recentHits.filter((x) => x.hit != null).length}</strong></div>
+                <div className="metric-tile"><small>{t("performance.statBrier")}</small><strong>{learned?.brier != null ? fmt.decimal(learned.brier, 3) : "—"}</strong><span>{t("performance.lowerBetter")}</span></div>
+                <div className="metric-tile"><small>Log-loss</small><strong>{learned?.logLoss != null ? fmt.decimal(learned.logLoss, 3) : "—"}</strong><span>{t("performance.lowerBetter")}</span></div>
               </div>}
             </section>
             <section className="card card--pad-lg reveal" style={{ "--i": 4 }} aria-labelledby="perf-league-title">
-              <SectionHead eyebrow="Lig kırılımı" title="Turnuvaya göre isabet" id="perf-league-title" description="Muhtemel tahmin · en az 3 değerlendirilmiş maç." />
+              <SectionHead eyebrow={t("performance.leagueEyebrow")} title={t("performance.leagueTitle")} id="perf-league-title" description={t("performance.leagueDesc")} />
               {leagues.length ? (
                 <div className="league-list">
                   {leagues.map((l) => (
                     <div key={l.name} className="league-row">
                       <span className="league-row__name truncate">{l.name}<small>{l.hits}/{l.matches}</small></span>
-                      <strong>%{(l.accuracy * 100).toFixed(1)}</strong>
+                      <strong>{fmt.percent(l.accuracy)}</strong>
                       <ProbBar value={l.accuracy} />
                     </div>
                   ))}
                 </div>
-              ) : <p className="subtle small">Lig kırılımı için yeterli maç yok.</p>}
+              ) : <p className="subtle small">{t("performance.leagueEmpty")}</p>}
             </section>
-          </div> : <PremiumGate title="Ayrıntılar Premium'da">Eski maçların tek tek listesi, lig / pazar / dönem filtreleri, lig kırılımı ve CSV raporları Premium üyelere açıktır. Genel başarı oranı, örnek sayısı ve kapsanan dönem herkese açık kalır.</PremiumGate>}
+          </div> : <PremiumGate title={t("performance.gateTitle")}>{t("performance.gateText")}</PremiumGate>}
         </>
       )}
 
-      {ms.isPremium && <section className="card card--pad reveal" style={{ "--i": 3 }} aria-label="Ayrıntılı kayıtlar">
+      {ms.isPremium && <section className="card card--pad reveal" style={{ "--i": 3 }} aria-label={t("performance.detailed")}>
         <div className="card-head" style={{ alignItems: "center" }}>
-          <div className="tabs" role="tablist" aria-label="Kayıt görünümü">
-            <button type="button" role="tab" aria-selected={tab === "evaluation"} onClick={() => setTab("evaluation")}>Değerlendirilen maçlar <span className="count">{comparisonRows.length}</span></button>
-            <button type="button" role="tab" aria-selected={tab === "records"} onClick={() => setTab("records")}>Tahmin kayıtları <span className="count">{hydrated ? records.length : "—"}</span></button>
+          <div className="tabs" role="tablist" aria-label={t("performance.recordView")}>
+            <button type="button" role="tab" aria-selected={tab === "evaluation"} onClick={() => setTab("evaluation")}>{t("performance.evaluated")} <span className="count">{comparisonRows.length}</span></button>
+            <button type="button" role="tab" aria-selected={tab === "records"} onClick={() => setTab("records")}>{t("performance.records")} <span className="count">{hydrated ? records.length : "—"}</span></button>
           </div>
-          {tab === "records" && hydrated && <span className="subtle xs">{preMatchCount} maç önü · {records.length - preMatchCount} geriye dönük</span>}
+          {tab === "records" && hydrated && <span className="subtle xs">{t("performance.splitCounts", { pre: preMatchCount, back: records.length - preMatchCount })}</span>}
         </div>
 
         {tab === "evaluation" ? (
           comparisonRows.length ? (
             <div className="table-wrap">
               <table className="table" style={{ minWidth: 900 }}>
-                <thead><tr><th>Tarih / turnuva</th><th>Maç / skor</th><th>Gerçek sonuç</th><th>Yeni sistem 1X2</th><th>Muhtemel tahmin</th><th>Zor alternatif</th></tr></thead>
+                <thead><tr><th>{t("performance.thDate")}</th><th>{t("performance.thMatch")}</th><th>{t("performance.thActual")}</th><th>{t("performance.thNew1x2")}</th><th>{t("performance.thMain")}</th><th>{t("performance.thRisk")}</th></tr></thead>
                 <tbody>
                   {pageOf(comparisonRows).map((row) => {
-                    const actual = Number(row.result.homeGoals) > Number(row.result.awayGoals) ? "Ev sahibi" : Number(row.result.homeGoals) < Number(row.result.awayGoals) ? "Deplasman" : "Beraberlik";
+                    const actual = t(Number(row.result.homeGoals) > Number(row.result.awayGoals) ? "common.home_side" : Number(row.result.homeGoals) < Number(row.result.awayGoals) ? "common.away_side" : "common.draw");
                     return (
                       <tr key={row.matchId}>
-                        <td><div className="strong small">{formatDate(row.date, { day: "numeric", month: "short", year: "numeric" })}</div><div className="subtle xs">{row.competition}</div></td>
+                        <td><div className="strong small">{fmt.date(row.date, { day: "numeric", month: "short", year: "numeric" })}</div><div className="subtle xs">{row.competition}</div></td>
                         <td><div className="strong small">{row.home} – {row.away}</div><div className="subtle xs">{row.result.homeGoals} – {row.result.awayGoals}</div></td>
                         <td>{actual}</td>
-                        <td className="text-blue">{predictionLabel(row.learnedProbs)}</td>
-                        <td>{pickCell(row.learnedMain)}</td>
-                        <td>{pickCell(row.learnedRisk)}</td>
+                        <td className="text-blue">{predictionLabel(L, row.learnedProbs)}</td>
+                        <td>{pickCell(L, row.learnedMain, row)}</td>
+                        <td>{pickCell(L, row.learnedRisk, row)}</td>
                       </tr>
                     );
                   })}
                 </tbody>
               </table>
-              <TablePager page={page} pageSize={PAGE_SIZE} total={comparisonRows.length} onPage={setPage} label="maç" />
+              <TablePager page={page} pageSize={PAGE_SIZE} total={comparisonRows.length} onPage={setPage} label={t("performance.matches")} />
             </div>
           ) : (
-            <EmptyState icon="chart" title={hydrated ? "Değerlendirilecek maç yok" : "Yükleniyor…"} actions={filtered ? <button type="button" className="btn btn--sm" onClick={clear}>Filtreleri temizle</button> : null}>
-              {hydrated ? "Bu filtrelerde karşılaştırılacak bitmiş maç bulunamadı." : "Performans hazırlanıyor…"}
+            <EmptyState icon="chart" title={hydrated ? t("performance.noEval") : t("common.loading")} actions={filtered ? <button type="button" className="btn btn--sm" onClick={clear}>{t("performance.clearFilters")}</button> : null}>
+              {hydrated ? t("performance.noEvalText") : t("performance.preparing")}
             </EmptyState>
           )
         ) : displayRecords.length ? (
           <div className="table-wrap">
             <table className="table" style={{ minWidth: 800 }}>
-              <thead><tr><th>Tarih / turnuva</th><th>Maç / skor</th><th>Muhtemel tahmin · yeni sistem</th><th>Zor alternatif · yeni sistem</th></tr></thead>
+              <thead><tr><th>{t("performance.thDate")}</th><th>{t("performance.thMatch")}</th><th>{t("performance.thMainNew")}</th><th>{t("performance.thRiskNew")}</th></tr></thead>
               <tbody>
                 {pageOf(displayRecords).map((r) => {
                   const cell = (key) => {
                     const pick = r.forecast?.[key], hit = r.result ? evaluateMarket(pick?.market, r, r.result) : null;
                     return (
                       <div className="pick-cell">
-                        <b>{pick?.market || "—"}</b>
-                        {pick && <span>Model olasılığı {(Number(pick.p || 0) * 100).toFixed(1)}%</span>}
-                        {hitBadge(hit, !r.result)}
+                        <b>{pick?.market ? L.market(pick.market, r) : "—"}</b>
+                        {pick && <span>{t("performance.modelProb", { pct: fmt.percent(Number(pick.p || 0)) })}</span>}
+                        {hitBadge(L, hit, !r.result)}
                       </div>
                     );
                   };
                   return (
                     <tr key={r.matchId}>
                       <td>
-                        <div className="strong small">{formatDate(r.date, { day: "numeric", month: "short", year: "numeric" })}</div>
-                        <div className="subtle xs">{r.competition || "Turnuva belirtilmemiş"}</div>
-                        <span className={`badge ${r.predictionType === "backtest" ? "badge--warning" : "badge--info"}`} style={{ marginTop: 6 }}>{r.predictionType === "backtest" ? "Geriye dönük" : "Maç önü"}</span>
+                        <div className="strong small">{fmt.date(r.date, { day: "numeric", month: "short", year: "numeric" })}</div>
+                        <div className="subtle xs">{r.competition || t("performance.noComp")}</div>
+                        <span className={`badge ${r.predictionType === "backtest" ? "badge--warning" : "badge--info"}`} style={{ marginTop: 6 }}>{r.predictionType === "backtest" ? t("performance.backtestShort") : t("performance.prematchShort")}</span>
                       </td>
                       <td>
                         <NextLink href={`/analysis?id=${encodeURIComponent(String(r.matchId))}`} className="match-cell">
                           <TeamCrest name={r.home} size={28} appearance="tile" /><span>{r.home}</span><em>vs</em><TeamCrest name={r.away} size={28} appearance="tile" /><span>{r.away}</span>
                         </NextLink>
-                        <div className="subtle xs" style={{ marginTop: 4 }}>{r.result ? `Skor ${r.result.homeGoals} – ${r.result.awayGoals}` : "Skor bekleniyor"}</div>
+                        <div className="subtle xs" style={{ marginTop: 4 }}>{r.result ? t("performance.scoreLine", { h: r.result.homeGoals, a: r.result.awayGoals }) : t("performance.awaitingScore")}</div>
                       </td>
                       <td>{cell("main")}</td>
                       <td>{cell("risk")}</td>
@@ -335,15 +339,15 @@ export default function PerformancePage() {
                 })}
               </tbody>
             </table>
-            <TablePager page={page} pageSize={PAGE_SIZE} total={displayRecords.length} onPage={setPage} label="kayıt" />
+            <TablePager page={page} pageSize={PAGE_SIZE} total={displayRecords.length} onPage={setPage} label={t("performance.records_lower")} />
           </div>
         ) : (
-          <EmptyState icon="layers" title="Tahmin kaydı yok">
-            {all.length ? "Seçtiğin filtrelerde eşleşen tahmin yok." : hydrated ? "Maç verileri yüklenemedi veya henüz tamamlanmış maç yok." : "Maç verileri yükleniyor…"}
+          <EmptyState icon="layers" title={t("performance.noPredictions")}>
+            {all.length ? t("performance.noPredFiltered") : hydrated ? t("performance.noPredData") : t("performance.loadingData")}
           </EmptyState>
         )}
       </section>}
-      <p className="subtle xs">Modellerin başarı yüzdesi yalnızca ilgili maçların sonuçlarını özetler; gelecekteki maç garantisi değildir. Olasılık skorlarında düşük değer daha iyidir.</p>
+      <p className="subtle xs">{t("performance.footnote")}</p>
     </div>
   );
 }

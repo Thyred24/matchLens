@@ -105,6 +105,15 @@ Premium kullanıcı giriş yaptıktan sonra tuttuğu takımı seçer (Hesabım'd
 
 Panel menüde görünmez; yöneticiler `/admin` adresinden veya *Hesabım → Yönetim paneli* düğmesinden girer, diğer kullanıcılar 404 görür. Kullanıcı düzenleme penceresinden Premium verme/geri alma (süreli veya süresiz), en fazla 2 özel rozet (Kurucu Üye, Erken Destekçi, Beta Katılımcısı, Topluluk Elçisi, Fikir Ortağı, MatchLens Onur Üyesi; yalnızca Premium ve yöneticiler), engelleme ve kalıcı silme yapılır. Veri yönetimi sayfası `/admin/settings` altına taşındı. Tüm işlemler denetim kaydına yazılır.
 
+## Dil desteği (Türkçe / İngilizce)
+
+- Varsayılan dil Türkçedir. Üst menüdeki, giriş ekranlarındaki ve Hesabım sayfasındaki **TR / EN** düğmesiyle dil değişir; URL'ler aynı kalır.
+- Seçim `ml_lang` çerezinde (1 yıl) ve tarayıcının localStorage alanında saklanır; sunucu sayfaları ve sayfa başlıkları da bu çereze göre çizilir.
+- Bütün metinler `lib/i18n/messages/*.mjs` dosyalarında `anahtar: ["Türkçe", "English"]` biçiminde tutulur. Bileşenler `useI18n()` ile `t("bolum.anahtar")` çağırır.
+- Sunucudan gelen Türkçe hata mesajları `lib/i18n/messages/server.mjs` üzerinden ekranda çevrilir; tahmin etiketleri (`MS1`, `2.5 Üst` …) yalnızca gösterimde çevrilir, model ve değerlendirme kodu değişmez.
+- Premium fiyatı `lib/plans.mjs` içindeki `PREMIUM_PRICES` yapılandırmasından gelir: Türkçe **99 TL / aylık**, İngilizce **$1.99 / month**. İki fiyat birbirine dönüştürülmez; Premium talebinde tutar sunucuda seçilip denetim kaydına yazılır.
+- `npm run test:i18n` her anahtarın iki dilde de dolu olduğunu ve yer tutucuların eşleştiğini kontrol eder.
+
 ## Canlıya alma (Vercel gibi sunucusuz ortamlar)
 
 Yerel `data/football.sqlite` dosyası depoya girmez (`.gitignore`) ve Vercel'de disk yazılamaz; bu yüzden canlı sitede maç verisi Supabase'deki `football_matches` aynasından okunur. Uygulama önce yerel SQLite'a, yoksa Supabase'e bakar (`lib/server/football-source.mjs`).

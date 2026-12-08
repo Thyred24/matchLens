@@ -64,6 +64,18 @@ button { font: inherit; color: inherit; }
 .skip-link { position: fixed; z-index: 200; top: 10px; left: 10px; padding: 10px 14px; border-radius: 10px; background: var(--ink); color: #fff; font-weight: 700; transform: translateY(-160%); transition: transform 0.2s var(--ease); }
 .skip-link:focus { transform: none; }
 
+/* Language switch (TR / EN): two native toggle buttons */
+.lang-switch { display: inline-flex; flex: none; align-items: center; gap: 2px; padding: 3px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); }
+.lang-switch__btn { min-width: 34px; min-height: 28px; padding: 0 8px; border: 0; border-radius: 999px; background: transparent; color: var(--text-2, #43556b); font: 700 11.5px/1 var(--font-mono, ui-monospace, monospace); letter-spacing: 0.06em; cursor: pointer; transition: background 0.15s ease, color 0.15s ease; }
+.lang-switch__btn:hover { color: var(--ink); background: var(--surface-3); }
+.lang-switch__btn[aria-pressed="true"] { background: var(--ink); color: #fff; }
+.lang-switch__btn:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.lang-switch--dark { border-color: rgba(255, 255, 255, 0.18); background: rgba(255, 255, 255, 0.06); }
+.lang-switch--dark .lang-switch__btn { color: rgba(255, 255, 255, 0.72); }
+.lang-switch--dark .lang-switch__btn:hover { color: #fff; background: rgba(255, 255, 255, 0.1); }
+.lang-switch--dark .lang-switch__btn[aria-pressed="true"] { background: #fff; color: var(--ink); }
+@media (prefers-reduced-motion: reduce) { .lang-switch__btn { transition: none; } }
+
 .ml-backdrop { position: fixed; inset: 0; z-index: -1; pointer-events: none; background: radial-gradient(70rem 40rem at 100% -10%, rgba(19, 184, 164, 0.09), transparent 65%), radial-gradient(60rem 36rem at -10% 10%, rgba(53, 97, 242, 0.06), transparent 65%), var(--bg); }
 .ml-backdrop::after { content: ""; position: absolute; inset: 0; background-image: linear-gradient(rgba(11, 27, 43, 0.035) 1px, transparent 1px), linear-gradient(90deg, rgba(11, 27, 43, 0.035) 1px, transparent 1px); background-size: 56px 56px; -webkit-mask-image: radial-gradient(ellipse 80% 60% at 50% 0%, #000 0%, transparent 75%); mask-image: radial-gradient(ellipse 80% 60% at 50% 0%, #000 0%, transparent 75%); }
 

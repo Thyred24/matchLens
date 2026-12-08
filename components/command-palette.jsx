@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { canonicalTeamName, data, getAllMatches, hasScore, isoDate, localDate, matchTime, teamKey } from "@/lib/football";
 import { useFootballStore } from "@/components/store";
 import { TeamCrest } from "@/components/team-crest";
+import { useI18n } from "@/components/i18n";
 import { Icon } from "@/components/ui/icons";
 
 const fold = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLocaleLowerCase("tr").replace(/ı/g, "i");
@@ -14,6 +15,7 @@ const fold = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toL
 export function CommandPalette({ pages, onClose }) {
   const router = useRouter();
   const { fixtures, results } = useFootballStore();
+  const { t, fmt, status } = useI18n();
   const [q, setQ] = useState("");
   const [index, setIndex] = useState(0);
   const inputRef = useRef(null);
@@ -35,12 +37,12 @@ export function CommandPalette({ pages, onClose }) {
   }, [fixtures, results]);
 
   const sections = useMemo(() => {
-    const t = fold(q.trim());
-    const pageItems = pages.filter((p) => !t || fold(p.label).includes(t)).map((p) => ({ type: "page", key: p.href, href: p.href, label: p.label, icon: p.icon, meta: p.group }));
-    const teamItems = (t ? teams.filter((x) => fold(x.name).includes(t) || fold(x.meta).includes(t)) : teams.slice(0, 0)).slice(0, 7).map((x) => ({ type: "team", key: `t-${x.name}`, href: `/elo?team=${encodeURIComponent(x.name)}`, label: x.name, meta: x.meta, team: x.name }));
-    const matchItems = (t ? upcoming.filter((m) => fold(`${m.home} ${m.away} ${m.competition}`).includes(t)) : upcoming).slice(0, t ? 7 : 5).map((m) => ({ type: "match", key: `m-${m.id}`, href: `/analysis?id=${encodeURIComponent(String(m.id))}`, label: `${m.home} – ${m.away}`, meta: `${m.competition || "Futbol"} · ${new Date(`${isoDate(m)}T12:00:00`).toLocaleDateString("tr-TR", { day: "numeric", month: "short" })} ${matchTime(m) || ""}`, home: m.home, away: m.away }));
-    return [["Sayfalar", pageItems], ["Takımlar", teamItems], [t ? "Maçlar" : "Sıradaki maçlar", matchItems]].filter(([, items]) => items.length);
-  }, [q, pages, teams, upcoming]);
+    const term = fold(q.trim());
+    const pageItems = pages.filter((p) => !term || fold(p.label).includes(term)).map((p) => ({ type: "page", key: p.href, href: p.href, label: p.label, icon: p.icon, meta: p.group }));
+    const teamItems = (term ? teams.filter((x) => fold(x.name).includes(term) || fold(x.meta).includes(term) || fold(status(x.meta)).includes(term)) : teams.slice(0, 0)).slice(0, 7).map((x) => ({ type: "team", key: `t-${x.name}`, href: `/elo?team=${encodeURIComponent(x.name)}`, label: x.name, meta: status(x.meta), team: x.name }));
+    const matchItems = (term ? upcoming.filter((m) => fold(`${m.home} ${m.away} ${m.competition}`).includes(term)) : upcoming).slice(0, term ? 7 : 5).map((m) => ({ type: "match", key: `m-${m.id}`, href: `/analysis?id=${encodeURIComponent(String(m.id))}`, label: `${m.home} – ${m.away}`, meta: `${m.competition || t("dashboard.football")} · ${fmt.date(isoDate(m), { day: "numeric", month: "short" })} ${matchTime(m) || ""}`, home: m.home, away: m.away }));
+    return [[t("misc.pages"), pageItems], [t("misc.teams"), teamItems], [term ? t("misc.matches") : t("misc.nextMatches"), matchItems]].filter(([, items]) => items.length);
+  }, [q, pages, teams, upcoming, t, fmt, status]);
   const flat = sections.flatMap(([, items]) => items);
 
   useEffect(() => { setIndex(0); }, [q]);
@@ -65,14 +67,14 @@ export function CommandPalette({ pages, onClose }) {
   let n = -1;
   return (
     <div className="cmdk-backdrop" onMouseDown={onClose}>
-      <div className="cmdk" role="dialog" aria-modal="true" aria-label="Hızlı arama" onMouseDown={(e) => e.stopPropagation()} onKeyDown={onKey}>
+      <div className="cmdk" role="dialog" aria-modal="true" aria-label={t("misc.searchDialog")} onMouseDown={(e) => e.stopPropagation()} onKeyDown={onKey}>
         <div className="cmdk__input">
           <Icon name="search" />
-          <input ref={inputRef} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Takım, maç veya sayfa ara…" aria-label="Ara" role="combobox" aria-expanded="true" aria-controls="cmdk-list" aria-activedescendant={flat[index] ? `cmdk-${index}` : undefined} />
+          <input ref={inputRef} value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("misc.placeholder")} aria-label={t("common.search")} role="combobox" aria-expanded="true" aria-controls="cmdk-list" aria-activedescendant={flat[index] ? `cmdk-${index}` : undefined} />
           <kbd>Esc</kbd>
         </div>
         <div className="cmdk__list" id="cmdk-list" role="listbox" ref={listRef}>
-          {flat.length === 0 && <p className="cmdk__empty">“{q}” için sonuç bulunamadı.</p>}
+          {flat.length === 0 && <p className="cmdk__empty">{t("misc.noResults", { q })}</p>}
           {sections.map(([title, items]) => (
             <div key={title} className="cmdk__group" role="group" aria-label={title}>
               <span className="cmdk__title">{title}</span>
@@ -92,7 +94,7 @@ export function CommandPalette({ pages, onClose }) {
             </div>
           ))}
         </div>
-        <div className="cmdk__foot"><span><kbd>↑</kbd><kbd>↓</kbd> gezin</span><span><kbd>Enter</kbd> aç</span><span><kbd>Ctrl</kbd><kbd>K</kbd> aç / kapat</span></div>
+        <div className="cmdk__foot"><span><kbd>↑</kbd><kbd>↓</kbd> {t("misc.navigate")}</span><span><kbd>Enter</kbd> {t("misc.open")}</span><span><kbd>Ctrl</kbd><kbd>K</kbd> {t("misc.toggle")}</span></div>
       </div>
     </div>
   );

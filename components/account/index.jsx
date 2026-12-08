@@ -6,13 +6,14 @@ import NextLink from "next/link";
 import { Icon } from "@/components/ui/icons";
 import { Alert, PageHead } from "@/components/ui";
 import { PasswordInput, StrengthMeter } from "@/components/ui/password-input";
-import { formatDateTime, relativeTime } from "@/lib/ui-format";
+import { LanguageSwitcher, useI18n } from "@/components/i18n";
 import { ExtraBadges, PlanBadge, PremiumGate, useMembership } from "@/components/membership";
 import { TeamPicker, useCompetitionNames } from "@/components/favorite-team";
 import { TeamCrest } from "@/components/team-crest";
 
 function Preferences() {
   const m = useMembership();
+  const { t, message } = useI18n();
   const leagues = useCompetitionNames();
   const [editingFav, setEditingFav] = useState(false);
   const [addingTeam, setAddingTeam] = useState(false);
@@ -20,46 +21,46 @@ function Preferences() {
   const save = async (patch, ok) => {
     setMsg(null);
     const r = await m.savePreferences(patch);
-    setMsg(r.ok ? { tone: "success", text: ok } : { tone: "danger", text: r.error });
+    setMsg(r.ok ? { tone: "success", text: ok } : { tone: "danger", text: r.error ? message(r.error) : t(r.fallback) });
   };
-  if (!m.isPremium) return <PremiumGate title="Takip listeleri ve maç günü e-postası Premium'da">Premium ile tuttuğun takımı seçip maç günü e-posta daveti alabilir, takım ve lig takip listesi oluşturabilirsin.</PremiumGate>;
+  if (!m.isPremium) return <PremiumGate title={t("account.prefsGateTitle")}>{t("account.prefsGateText")}</PremiumGate>;
   return (
     <div className="grid-2" style={{ "--gap": "18px", alignItems: "start" }} id="takip">
       <section className="card card--pad-lg reveal" aria-labelledby="fav-title-acc">
         <div className="panel-title">
           <span className="tile-icon"><Icon name="heart" /></span>
-          <div><span className="eyebrow">Maç öncesi bildirim</span><h2 id="fav-title-acc">Tuttuğum takım</h2><p>Takımının maç günü sabah e-posta ile maç analizine davet edilirsin. Yalnızca 1 takım seçilebilir.</p></div>
+          <div><span className="eyebrow">{t("account.favEyebrow")}</span><h2 id="fav-title-acc">{t("account.favTitle")}</h2><p>{t("account.favText")}</p></div>
         </div>
         {m.favoriteTeam && !editingFav ? (
           <div className="fav-current">
             <TeamCrest name={m.favoriteTeam} size={44} appearance="tile" />
             <strong>{m.favoriteTeam}</strong>
-            <button type="button" className="btn btn--sm" onClick={() => setEditingFav(true)}>Değiştir</button>
+            <button type="button" className="btn btn--sm" onClick={() => setEditingFav(true)}>{t("account.change")}</button>
           </div>
         ) : (
-          <TeamPicker value={m.favoriteTeam || ""} id="acc-fav" onChange={async (team) => { await save({ favoriteTeam: team }, `${team} kaydedildi.`); setEditingFav(false); }} />
+          <TeamPicker value={m.favoriteTeam || ""} id="acc-fav" onChange={async (team) => { await save({ favoriteTeam: team }, t("account.teamSaved", { team })); setEditingFav(false); }} />
         )}
         <label className="switch-row">
-          <input type="checkbox" checked={Boolean(m.notifyMatchDay)} onChange={(e) => save({ notifyMatchDay: e.target.checked }, e.target.checked ? "Maç günü e-postaları açıldı." : "Maç günü e-postaları kapatıldı.")} />
-          <span>Maç günü e-postası gönder</span>
+          <input type="checkbox" checked={Boolean(m.notifyMatchDay)} onChange={(e) => save({ notifyMatchDay: e.target.checked }, e.target.checked ? t("account.mailOn") : t("account.mailOff"))} />
+          <span>{t("account.sendMail")}</span>
         </label>
-        {m.favoriteTeam && <button type="button" className="btn btn--ghost btn--sm" onClick={() => save({ favoriteTeam: null }, "Takım seçimi kaldırıldı.")}>Takım seçimini kaldır</button>}
+        {m.favoriteTeam && <button type="button" className="btn btn--ghost btn--sm" onClick={() => save({ favoriteTeam: null }, t("account.teamRemoved"))}>{t("account.removeTeam")}</button>}
       </section>
 
       <section className="card card--pad-lg reveal" aria-labelledby="follow-title-acc">
         <div className="panel-title">
           <span className="tile-icon tile-icon--ink"><Icon name="bookmark" /></span>
-          <div><span className="eyebrow">Takip listeleri</span><h2 id="follow-title-acc">Takım ve ligler</h2><p>Takip ettiklerinin maçları Dashboard'da “Takip listem” bölümünde toplanır.</p></div>
+          <div><span className="eyebrow">{t("account.followEyebrow")}</span><h2 id="follow-title-acc">{t("account.followTitle")}</h2><p>{t("account.followText")}</p></div>
         </div>
-        <span className="field-label">Takımlar</span>
+        <span className="field-label">{t("account.teams")}</span>
         <div className="row row--wrap" style={{ "--gap": "6px", margin: "6px 0 10px" }}>
-          {(m.followTeams || []).map((t) => <span key={t} className="team-chip"><TeamCrest name={t} size={20} appearance="tile" />{t}<button type="button" aria-label={`${t} takibini bırak`} onClick={() => save({ followTeams: m.followTeams.filter((x) => x !== t) }, `${t} listeden çıkarıldı.`)}><Icon name="close" /></button></span>)}
-          <button type="button" className="btn btn--sm" onClick={() => setAddingTeam((v) => !v)}><Icon name="plus" /> Takım ekle</button>
+          {(m.followTeams || []).map((team) => <span key={team} className="team-chip"><TeamCrest name={team} size={20} appearance="tile" />{team}<button type="button" aria-label={t("account.unfollow", { team })} onClick={() => save({ followTeams: m.followTeams.filter((x) => x !== team) }, t("account.removedFromList", { team }))}><Icon name="close" /></button></span>)}
+          <button type="button" className="btn btn--sm" onClick={() => setAddingTeam((v) => !v)}><Icon name="plus" /> {t("account.addTeam")}</button>
         </div>
-        {addingTeam && <div style={{ marginBottom: 12 }}><TeamPicker value="" exclude={m.followTeams || []} id="acc-follow" onChange={async (t) => { await save({ followTeams: [...(m.followTeams || []), t] }, `${t} takip ediliyor.`); setAddingTeam(false); }} /></div>}
-        <span className="field-label">Ligler</span>
+        {addingTeam && <div style={{ marginBottom: 12 }}><TeamPicker value="" exclude={m.followTeams || []} id="acc-follow" onChange={async (team) => { await save({ followTeams: [...(m.followTeams || []), team] }, t("account.following", { name: team })); setAddingTeam(false); }} /></div>}
+        <span className="field-label">{t("account.leagues")}</span>
         <div className="row row--wrap" style={{ "--gap": "6px", marginTop: 6 }}>
-          {leagues.map((l) => { const on = (m.followLeagues || []).includes(l); return <button key={l} type="button" className="chip" aria-pressed={on} onClick={() => save({ followLeagues: on ? m.followLeagues.filter((x) => x !== l) : [...(m.followLeagues || []), l] }, on ? `${l} takibi bırakıldı.` : `${l} takip ediliyor.`)}>{on && <Icon name="check" />}{l}</button>; })}
+          {leagues.map((l) => { const on = (m.followLeagues || []).includes(l); return <button key={l} type="button" className="chip" aria-pressed={on} onClick={() => save({ followLeagues: on ? m.followLeagues.filter((x) => x !== l) : [...(m.followLeagues || []), l] }, on ? t("account.unfollowed", { name: l }) : t("account.following", { name: l }))}>{on && <Icon name="check" />}{l}</button>; })}
         </div>
       </section>
       {msg && <div style={{ gridColumn: "1 / -1" }}><Alert tone={msg.tone}>{msg.text}</Alert></div>}
@@ -77,6 +78,7 @@ async function send(url, method, body) {
 export function AccountPanel({ user }) {
   const router = useRouter();
   const { membership } = useMembership();
+  const { t, fmt } = useI18n();
   const [name, setName] = useState(user.name);
   const [profile, setProfile] = useState({ busy: false, message: "", tone: "success" });
   const [pw, setPw] = useState({ current: "", next: "", confirm: "" });
@@ -87,7 +89,7 @@ export function AccountPanel({ user }) {
     setProfile({ busy: true, message: "", tone: "success" });
     try {
       await send("/api/auth/account", "PATCH", { name });
-      setProfile({ busy: false, message: "Profil bilgileriniz güncellendi.", tone: "success" });
+      setProfile({ busy: false, message: t("account.profileUpdated"), tone: "success" });
       router.refresh();
     } catch (error) {
       setProfile({ busy: false, message: error.message, tone: "danger" });
@@ -95,12 +97,12 @@ export function AccountPanel({ user }) {
   };
   const changePassword = async (event) => {
     event.preventDefault();
-    if (pw.next !== pw.confirm) { setPwState({ busy: false, message: "Yeni parolalar eşleşmiyor.", tone: "danger" }); return; }
+    if (pw.next !== pw.confirm) { setPwState({ busy: false, message: t("account.pwMismatch"), tone: "danger" }); return; }
     setPwState({ busy: true, message: "", tone: "success" });
     try {
       await send("/api/auth/password", "POST", { currentPassword: pw.current, newPassword: pw.next });
       setPw({ current: "", next: "", confirm: "" });
-      setPwState({ busy: false, message: "Parolanız değiştirildi. Diğer cihazlardaki oturumlar kapatıldı.", tone: "success" });
+      setPwState({ busy: false, message: t("account.pwChanged"), tone: "success" });
     } catch (error) {
       setPwState({ busy: false, message: error.message, tone: "danger" });
     }
@@ -114,7 +116,7 @@ export function AccountPanel({ user }) {
 
   return (
     <div className="stack stack-lg">
-      <PageHead eyebrow="Hesap" title="Hesabım" description="Profil bilgilerinizi, parolanızı ve oturumunuzu yönetin." actions={<button type="button" className="btn btn--danger" onClick={logout}><Icon name="logout" /> Çıkış yap</button>} />
+      <PageHead eyebrow={t("account.eyebrow")} title={t("account.title")} description={t("account.description")} actions={<button type="button" className="btn btn--danger" onClick={logout}><Icon name="logout" /> {t("account.logout")}</button>} />
 
       <section className="profile-card reveal" style={{ "--i": 1 }} aria-labelledby="profile-title">
         <div className="profile-head">
@@ -126,19 +128,19 @@ export function AccountPanel({ user }) {
               <ExtraBadges badges={membership?.extraBadges} />
             </div>
           </div>
-          {user.role === "admin" && <NextLink href="/admin" className="btn btn--light" style={{ marginLeft: "auto" }}><Icon name="shield" /> Yönetim paneli</NextLink>}
+          {user.role === "admin" && <NextLink href="/admin" className="btn btn--light" style={{ marginLeft: "auto" }}><Icon name="shield" /> {t("account.adminPanel")}</NextLink>}
         </div>
         <div className="profile-facts">
-          <div><span>E-posta</span><strong>{user.email}</strong></div>
-          <div><span>Hesap oluşturma</span><strong>{formatDateTime(user.createdAt)}</strong></div>
-          <div><span>Son giriş</span><strong>{user.lastLoginAt ? `${formatDateTime(user.lastLoginAt)} · ${relativeTime(user.lastLoginAt)}` : "—"}</strong></div>
+          <div><span>{t("account.email")}</span><strong>{user.email}</strong></div>
+          <div><span>{t("account.created")}</span><strong>{fmt.dateTime(user.createdAt)}</strong></div>
+          <div><span>{t("account.lastLogin")}</span><strong>{user.lastLoginAt ? `${fmt.dateTime(user.lastLoginAt)} · ${fmt.relative(user.lastLoginAt)}` : "—"}</strong></div>
         </div>
         <div className="plan-strip">
           <div>
-            <span>Üyelik</span>
-            <strong>{membership?.isAdmin ? "Yönetici · tüm özellikler" : membership?.tier === "premium" ? (membership.trial ? `Premium deneme · ${membership.daysLeft} gün kaldı` : membership.expiresAt ? `Premium · ${formatDateTime(membership.expiresAt, { day: "numeric", month: "long", year: "numeric" })} tarihine kadar` : "Premium · süresiz") : "Ücretsiz plan"}</strong>
+            <span>{t("account.membership")}</span>
+            <strong>{membership?.isAdmin ? t("account.adminAll") : membership?.tier === "premium" ? (membership.trial ? t("account.trialLeft", { days: membership.daysLeft }) : membership.expiresAt ? t("account.premiumUntil", { date: fmt.dateTime(membership.expiresAt, { day: "numeric", month: "long", year: "numeric" }) }) : t("account.premiumForever")) : t("account.freePlan")}</strong>
           </div>
-          {!membership?.isAdmin && <NextLink href="/premium" className="btn btn--light btn--sm"><Icon name="sparkles" /> {membership?.tier === "premium" && !membership.trial ? "Planım" : "Premium'a geç"}</NextLink>}
+          {!membership?.isAdmin && <NextLink href="/premium" className="btn btn--light btn--sm"><Icon name="sparkles" /> {membership?.tier === "premium" && !membership.trial ? t("account.myPlan") : t("account.goPremium")}</NextLink>}
         </div>
       </section>
 
@@ -149,31 +151,39 @@ export function AccountPanel({ user }) {
           <section className="card card--pad-lg reveal" style={{ "--i": 2 }} aria-labelledby="profile-form-title">
             <div className="panel-title">
               <span className="tile-icon"><Icon name="user" /></span>
-              <div><span className="eyebrow">Profil</span><h2 id="profile-form-title">Kişisel bilgiler</h2><p>Görünen adınız uygulama genelinde kullanılır.</p></div>
+              <div><span className="eyebrow">{t("account.profileEyebrow")}</span><h2 id="profile-form-title">{t("account.profileTitle")}</h2><p>{t("account.profileText")}</p></div>
             </div>
             <form className="stack" onSubmit={saveProfile}>
               <div className="field">
-                <label htmlFor="acc-name">Ad soyad</label>
+                <label htmlFor="acc-name">{t("account.name")}</label>
                 <input id="acc-name" className="input" value={name} onChange={(e) => setName(e.target.value)} minLength={2} maxLength={60} required autoComplete="name" />
               </div>
               <div className="field">
-                <label htmlFor="acc-email">E-posta</label>
+                <label htmlFor="acc-email">{t("account.email")}</label>
                 <input id="acc-email" className="input" value={user.email} readOnly aria-describedby="acc-email-hint" />
-                <span id="acc-email-hint" className="field__hint">E-posta adresi giriş kimliğinizdir; değiştirmek için yöneticiyle iletişime geçin.</span>
+                <span id="acc-email-hint" className="field__hint">{t("account.emailHint")}</span>
               </div>
               {profile.message && <Alert tone={profile.tone}>{profile.message}</Alert>}
-              <div className="row row--end"><button type="submit" className="btn btn--primary" disabled={profile.busy || name.trim() === user.name}>{profile.busy ? <><span className="spinner" /> Kaydediliyor…</> : "Değişiklikleri kaydet"}</button></div>
+              <div className="row row--end"><button type="submit" className="btn btn--primary" disabled={profile.busy || name.trim() === user.name}>{profile.busy ? <><span className="spinner" /> {t("common.saving")}</> : t("account.saveChanges")}</button></div>
             </form>
+          </section>
+
+          <section className="card card--pad-lg reveal" style={{ "--i": 3 }} aria-labelledby="lang-title">
+            <div className="panel-title">
+              <span className="tile-icon"><Icon name="globe" /></span>
+              <div><span className="eyebrow">{t("account.langEyebrow")}</span><h2 id="lang-title">{t("account.langTitle")}</h2><p>{t("account.langText")}</p></div>
+            </div>
+            <LanguageSwitcher />
           </section>
 
           <section className="card card--pad-lg reveal" style={{ "--i": 4 }} aria-labelledby="session-title">
             <div className="panel-title">
               <span className="tile-icon tile-icon--ink"><Icon name="lock" /></span>
-              <div><span className="eyebrow">Gizlilik</span><h2 id="session-title">Saklanan bilgiler</h2></div>
+              <div><span className="eyebrow">{t("account.privacyEyebrow")}</span><h2 id="session-title">{t("account.storedTitle")}</h2></div>
             </div>
             <dl className="kv">
-              <dt>Saklanan bilgiler</dt><dd>Ad, e-posta, parola özeti (geri çözülemez), rol ve oturum zamanları.</dd>
-              <dt>Parola</dt><dd>Yalnızca tek yönlü özet olarak tutulur; kimse parolanızı göremez.</dd>
+              <dt>{t("account.storedTitle")}</dt><dd>{t("account.storedText")}</dd>
+              <dt>{t("account.password")}</dt><dd>{t("account.passwordText")}</dd>
             </dl>
           </section>
         </div>
@@ -181,14 +191,14 @@ export function AccountPanel({ user }) {
         <section className="card card--pad-lg reveal" style={{ "--i": 3 }} aria-labelledby="password-title">
           <div className="panel-title">
             <span className="tile-icon tile-icon--amber"><Icon name="key" /></span>
-            <div><span className="eyebrow">Güvenlik</span><h2 id="password-title">Parolayı değiştir</h2><p>Parolanız değiştiğinde bu cihaz dışındaki tüm oturumlar kapatılır.</p></div>
+            <div><span className="eyebrow">{t("account.securityEyebrow")}</span><h2 id="password-title">{t("account.pwTitle")}</h2><p>{t("account.pwText")}</p></div>
           </div>
           <form className="stack" onSubmit={changePassword}>
-            <div className="field"><label htmlFor="pw-current">Mevcut parola</label><PasswordInput id="pw-current" value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} /></div>
-            <div className="field"><label htmlFor="pw-next">Yeni parola</label><PasswordInput id="pw-next" value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} autoComplete="new-password" /><StrengthMeter password={pw.next} /></div>
-            <div className="field"><label htmlFor="pw-confirm">Yeni parola (tekrar)</label><PasswordInput id="pw-confirm" value={pw.confirm} onChange={(e) => setPw({ ...pw, confirm: e.target.value })} autoComplete="new-password" invalid={Boolean(pw.confirm && pw.confirm !== pw.next)} /></div>
+            <div className="field"><label htmlFor="pw-current">{t("account.currentPw")}</label><PasswordInput id="pw-current" value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} /></div>
+            <div className="field"><label htmlFor="pw-next">{t("account.newPw")}</label><PasswordInput id="pw-next" value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} autoComplete="new-password" /><StrengthMeter password={pw.next} /></div>
+            <div className="field"><label htmlFor="pw-confirm">{t("account.newPwConfirm")}</label><PasswordInput id="pw-confirm" value={pw.confirm} onChange={(e) => setPw({ ...pw, confirm: e.target.value })} autoComplete="new-password" invalid={Boolean(pw.confirm && pw.confirm !== pw.next)} /></div>
             {pwState.message && <Alert tone={pwState.tone}>{pwState.message}</Alert>}
-            <div className="row row--end"><button type="submit" className="btn btn--primary" disabled={pwState.busy}>{pwState.busy ? <><span className="spinner" /> Güncelleniyor…</> : <><Icon name="lock" /> Parolayı güncelle</>}</button></div>
+            <div className="row row--end"><button type="submit" className="btn btn--primary" disabled={pwState.busy}>{pwState.busy ? <><span className="spinner" /> {t("account.updating")}</> : <><Icon name="lock" /> {t("account.updatePw")}</>}</button></div>
           </form>
         </section>
       </div>

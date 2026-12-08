@@ -1,7 +1,8 @@
 import EloContainer from "@/containers/elo";
 import { requireUser } from "@/lib/server/auth/session";
+import { pageTitle } from "@/lib/i18n/server";
 
-export const metadata = { title: "Elo sıralaması" };
+export const generateMetadata = () => pageTitle("meta.elo");
 
 export default async function EloPage() {
   await requireUser("/elo");

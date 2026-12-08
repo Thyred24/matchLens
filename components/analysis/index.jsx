@@ -8,7 +8,6 @@ import {
   evaluateMarket,
   FORECAST_VERSION,
   forecastMatch,
-  formatDate,
   getAllMatches,
   hasScore,
   isoDate,
@@ -27,14 +26,16 @@ import { CompareRow, ProbSplit, Ring, ScoreBars, ScoreHeatmap } from "@/componen
 import { scoreGridFrom } from "@/lib/score-grid";
 import { PremiumGate, UnlockPanel, useMembership } from "@/components/membership";
 import { PicksPanel } from "@/components/analysis/picks-panel";
+import { useI18n } from "@/components/i18n";
 
 
 function TeamCard({ name, side, rating, results, date }) {
+  const { t, fmt } = useI18n();
   const overall = teamMatches(name, results, "all", date),
     venue = teamMatches(name, results, side === "home" ? "home" : "away", date),
     os = teamStats(overall, name),
     vs = teamStats(venue, name);
-  const strip = (rows) => (rows.length ? <FormDots results={rows.map((m) => outcome(m, name).result)} /> : <span className="subtle xs">Henüz veri yok</span>);
+  const strip = (rows) => (rows.length ? <FormDots results={rows.map((m) => outcome(m, name).result)} /> : <span className="subtle xs">{t("analysis.noData")}</span>);
   const history = (rows) =>
     rows.length ? (
       <div className="history-list">
@@ -42,21 +43,21 @@ function TeamCard({ name, side, rating, results, date }) {
           const r = outcome(m, name);
           return (
             <div key={`${m.id}-${i}`} className="history-item">
-              <time dateTime={m.date}>{formatDate(m.date, { day: "numeric", month: "short" })}</time>
+              <time dateTime={m.date}>{fmt.date(m.date, { day: "numeric", month: "short" })}</time>
               <span className="truncate">{m.home} <b>{m.homeGoals}–{m.awayGoals}</b> {m.away}</span>
               <FormDots size="sm" results={[r.result]} />
             </div>
           );
         })}
       </div>
-    ) : <p className="subtle xs" style={{ paddingTop: 8 }}>Kayıtlı maç yok.</p>;
+    ) : <p className="subtle xs" style={{ paddingTop: 8 }}>{t("analysis.noMatches")}</p>;
   return (
     <section className="card card--pad reveal" style={{ "--i": side === "home" ? 2 : 3 }}>
       <div className="team-panel__head">
         <div className="row" style={{ "--gap": "12px" }}>
           <TeamCrest name={name} size={46} appearance="tile" />
           <div style={{ minWidth: 0 }}>
-            <span className="eyebrow eyebrow--plain">{side === "home" ? "Ev sahibi" : "Deplasman"}</span>
+            <span className="eyebrow eyebrow--plain">{side === "home" ? t("common.home_side") : t("common.away_side")}</span>
             <h2 className="h3" style={{ marginTop: 4 }}>{name}</h2>
           </div>
         </div>
@@ -64,22 +65,22 @@ function TeamCard({ name, side, rating, results, date }) {
       </div>
       <div className="grid-2" style={{ "--gap": "14px", padding: "16px 0", borderBottom: "1px solid var(--line)" }}>
         <div className="stack stack-xs">
-          <span className="subtle xs">Genel form</span>
+          <span className="subtle xs">{t("analysis.overallForm")}</span>
           {strip(overall)}
-          <span className="subtle xs">{os.played} maç · {os.w}G {os.d}B {os.l}M</span>
+          <span className="subtle xs">{t("analysis.formLine", { n: os.played, w: os.w, d: os.d, l: os.l })}</span>
         </div>
         <div className="stack stack-xs">
-          <span className="subtle xs">{side === "home" ? "İç saha formu" : "Deplasman formu"}</span>
+          <span className="subtle xs">{side === "home" ? t("analysis.homeForm") : t("analysis.awayForm")}</span>
           {strip(venue)}
-          <span className="subtle xs">{vs.played} maç · {vs.w}G {vs.d}B {vs.l}M</span>
+          <span className="subtle xs">{t("analysis.formLine", { n: vs.played, w: vs.w, d: vs.d, l: vs.l })}</span>
         </div>
       </div>
       <details className="disclosure" open>
-        <summary>Genel son {overall.length} maç</summary>
+        <summary>{t("analysis.lastOverall", { n: overall.length })}</summary>
         {history(overall)}
       </details>
       <details className="disclosure">
-        <summary>{side === "home" ? "Son iç saha maçları" : "Son deplasman maçları"} · {venue.length}</summary>
+        <summary>{side === "home" ? t("analysis.lastHome") : t("analysis.lastAway")} · {venue.length}</summary>
         {history(venue)}
       </details>
     </section>
@@ -92,6 +93,7 @@ function AnalysisContent() {
     { fixtures, results, forecasts, write, hydrated } = useFootballStore(),
     [status, setStatus] = useState("");
   const ms = useMembership();
+  const { t, fmt, market } = useI18n();
   const matches = useMemo(() => getAllMatches(fixtures, results), [fixtures, results]),
     match = matches.find((m) => String(m.id) === String(id)),
     date = match ? isoDate(match) : "",
@@ -149,7 +151,7 @@ function AnalysisContent() {
   if (!hydrated) {
     return (
       <div className="stack stack-lg" aria-busy="true">
-        <span className="sr-only">Maç analizi yükleniyor…</span>
+        <span className="sr-only">{t("analysis.loading")}</span>
         <div className="skeleton" style={{ height: 300, borderRadius: 22 }} />
         <div className="grid-2"><div className="skeleton skeleton--block" style={{ height: 320 }} /><div className="skeleton skeleton--block" style={{ height: 320 }} /></div>
       </div>
@@ -159,10 +161,10 @@ function AnalysisContent() {
   if (!match)
     return (
       <div className="stack stack-lg">
-        <NextLink href="/matches" className="link-quiet"><Icon name="arrowLeft" /> Maçlara dön</NextLink>
+        <NextLink href="/matches" className="link-quiet"><Icon name="arrowLeft" /> {t("analysis.backToMatches")}</NextLink>
         <div className="card">
-          <EmptyState icon="search" title="Maç bulunamadı" actions={<NextLink href="/matches" className="btn btn--primary btn--sm">Maç takvimini aç</NextLink>}>
-            Bağlantıdaki maç kaydı bulunamadı. Maç listesinden karşılaşmayı yeniden aç.
+          <EmptyState icon="search" title={t("analysis.notFound")} actions={<NextLink href="/matches" className="btn btn--primary btn--sm">{t("analysis.openCalendar")}</NextLink>}>
+            {t("analysis.notFoundText")}
           </EmptyState>
         </div>
       </div>
@@ -171,7 +173,7 @@ function AnalysisContent() {
   const e = (pick) => {
     if (!result) return null;
     const ok = evaluateMarket(pick?.market, match, result);
-    return ok === null ? { label: "Puanlanamadı", tone: "neutral" } : { label: ok ? "Olumlu · tahmin tuttu" : "Olumsuz · tahmin tutmadı", tone: ok ? "success" : "danger" };
+    return ok === null ? { label: t("analysis.notScored"), tone: "neutral" } : { label: ok ? t("analysis.hit") : t("analysis.miss"), tone: ok ? "success" : "danger" };
   };
   const timeLabel = matchTimeLabel(match);
   const viewable = ms.canView(match);
@@ -181,37 +183,37 @@ function AnalysisContent() {
   const rate = (st) => (st?.played ? st.w / st.played : null);
   const homeRecent = teamMatches(match.home, results, "all", date).slice(-5);
   const awayRecent = teamMatches(match.away, results, "all", date).slice(-5);
-  const pctFmt = (v) => `%${Math.round(v * 100)}`;
+  const pctFmt = (v) => fmt.percent0(v);
 
   return (
     <div className="stack stack-lg">
       <div className="row row--between row--wrap reveal">
-        <NextLink href="/matches" className="btn btn--ghost btn--sm"><Icon name="arrowLeft" /> Maçlara dön</NextLink>
+        <NextLink href="/matches" className="btn btn--ghost btn--sm"><Icon name="arrowLeft" /> {t("analysis.backToMatches")}</NextLink>
         <div className="row row--wrap" style={{ "--gap": "8px" }}>
-          <span className={`badge ${backtest ? "badge--warning" : "badge--info"}`}>{backtest ? "Geriye dönük model testi" : "Maç önü analizi"}</span>
-          <NextLink href="/performance" className="btn btn--sm"><Icon name="chart" /> Performans</NextLink>
+          <span className={`badge ${backtest ? "badge--warning" : "badge--info"}`}>{backtest ? t("analysis.backtest") : t("analysis.prematch")}</span>
+          <NextLink href="/performance" className="btn btn--sm"><Icon name="chart" /> {t("analysis.performance")}</NextLink>
         </div>
       </div>
 
-      <section className="an-hero reveal" style={{ "--i": 1 }} aria-label="Karşılaşma">
+      <section className="an-hero reveal" style={{ "--i": 1 }} aria-label={t("analysis.fixture")}>
         <svg className="an-hero__pitch" viewBox="0 0 1000 400" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><g fill="none" stroke="#9ff0dd" strokeWidth="2"><rect x="20" y="20" width="960" height="560" rx="14" /><path d="M500 20 V580" /><circle cx="500" cy="300" r="90" /><path d="M20 160 H190 V440 H20" /><path d="M980 160 H810 V440 H980" /></g></svg>
         <div className="an-hero__meta">
-          <span className="an-comp"><Icon name="trophy" /> {match.competition || "Turnuva"}{match.stage ? ` · ${match.stage}` : ""}</span>
-          <span>{formatDate(date)}{timeLabel}</span>
+          <span className="an-comp"><Icon name="trophy" /> {match.competition || t("analysis.competition")}{match.stage ? ` · ${match.stage}` : ""}</span>
+          <span>{fmt.date(date)}{timeLabel}</span>
         </div>
         <div className="an-hero__teams">
           <div className="an-team">
-            <small>EV SAHİBİ</small>
+            <small>{t("analysis.homeCaps")}</small>
             <TeamCrest name={match.home} size={84} appearance="hero" />
             <h2>{match.home}</h2>
             <span className="elo">{home ? Math.round(home.elo) : "—"} <small>Elo</small></span>
             {homeRecent.length ? <FormDots size="sm" results={homeRecent.map((m) => outcome(m, match.home).result)} /> : null}
           </div>
           <div className="an-center">
-            {finalScore ? <div className="an-score"><small>MAÇ SKORU</small><strong>{finalScore}</strong></div> : !viewable ? <span className="lock-orb lock-orb--dark" aria-label="Analiz kilitli"><Icon name="lock" /></span> : forecast ? <Ring value={forecast.main?.p} size={150} stroke={11} tone="light" label="muhtemel tahmin" /> : <span className="vs-chip">VS</span>}
+            {finalScore ? <div className="an-score"><small>{t("analysis.finalScore")}</small><strong>{finalScore}</strong></div> : !viewable ? <span className="lock-orb lock-orb--dark" aria-label={t("analysis.locked")}><Icon name="lock" /></span> : forecast ? <Ring value={forecast.main?.p} size={150} stroke={11} tone="light" label={t("analysis.mainPickLower")} /> : <span className="vs-chip">VS</span>}
           </div>
           <div className="an-team">
-            <small>DEPLASMAN</small>
+            <small>{t("analysis.awayCaps")}</small>
             <TeamCrest name={match.away} size={84} appearance="hero" />
             <h2>{match.away}</h2>
             <span className="elo">{away ? Math.round(away.elo) : "—"} <small>Elo</small></span>
@@ -224,23 +226,23 @@ function AnalysisContent() {
       {!viewable ? (
         <UnlockPanel match={match} />
       ) : !forecast ? (
-        <Alert tone="warning" title="Bu maç için tahmin üretilemiyor.">İki takımın da Elo puanı bulunmalı. Son maç verileri aşağıda görüntülenebilir.</Alert>
+        <Alert tone="warning" title={t("analysis.noForecastTitle")}>{t("analysis.noForecastText")}</Alert>
       ) : (
         <div className="an-grid">
           <div className="stack stack-lg">
             <section className="card card--pad-lg reveal" style={{ "--i": 2 }} aria-labelledby="pick-title">
-              <SectionHead eyebrow="Maç önü tahmini" title="Yeni model tahmini" id="pick-title" description="Seçili model · öğrenen gol dağılımı. Takım golleri, maç golleri ve uygun birleşik pazarlar değerlendirilir." action={<span className="badge badge--mint badge--dot">Seçilen model</span>} />
+              <SectionHead eyebrow={t("analysis.pickEyebrow")} title={t("analysis.pickTitle")} id="pick-title" description={t("analysis.pickDesc")} action={<span className="badge badge--mint badge--dot">{t("analysis.selectedModel")}</span>} />
               <div className="pick-hero">
-                <Ring value={forecast.main?.p} size={168} stroke={13} label="model olasılığı" />
+                <Ring value={forecast.main?.p} size={168} stroke={13} label={t("analysis.modelProb")} />
                 <div className="pick-hero__body">
-                  <span className="eyebrow eyebrow--plain">Muhtemel tahmin</span>
-                  <div className="pick-hero__market">{forecast.main?.market || "Tahmin üretilemedi"}</div>
-                  <p className="muted small">{forecast.main ? (forecast.main.p >= 0.6 ? "Modelin desteklediği ana beklenti." : "Seçenekler içinde en yüksek olasılık; güven seviyesi sınırlı.") : ""}</p>
-                  {forecast.main?.confidence === "cautious" && <p className="text-amber xs">Bu maç için güvenilir analiz yeterli değil; sınırlı analize göre tahmin budur.</p>}
+                  <span className="eyebrow eyebrow--plain">{t("analysis.mainPick")}</span>
+                  <div className="pick-hero__market">{forecast.main?.market ? market(forecast.main.market, match) : t("analysis.noPick")}</div>
+                  <p className="muted small">{forecast.main ? (forecast.main.p >= 0.6 ? t("analysis.supported") : t("analysis.limited")) : ""}</p>
+                  {forecast.main?.confidence === "cautious" && <p className="text-amber xs">{t("analysis.cautious")}</p>}
                   <div className="pick-hero__meta">
                     {mainState && <span className={`badge badge--${mainState.tone} badge--wrap`}>{mainState.label}</span>}
-                    <span className="badge badge--neutral">En olası skor {forecast.exact.x} – {forecast.exact.y}</span>
-                    <span className="badge badge--neutral">xG {forecast.lh.toFixed(2)} – {forecast.la.toFixed(2)}</span>
+                    <span className="badge badge--neutral">{t("analysis.likelyScore", { x: forecast.exact.x, y: forecast.exact.y })}</span>
+                    <span className="badge badge--neutral">xG {fmt.decimal(forecast.lh, 2)} – {fmt.decimal(forecast.la, 2)}</span>
                   </div>
                 </div>
               </div>
@@ -249,42 +251,42 @@ function AnalysisContent() {
                   <div className="risk-pick">
                     <span className="risk-pick__icon"><Icon name="arrowUpRight" /></span>
                     <div style={{ minWidth: 0 }}>
-                      <small>Zor alternatif</small>
-                      <strong>{forecast.risk.market}</strong>
-                      <span className="subtle xs">Model adil oranı ≈ {(1 / forecast.risk.p).toFixed(2)} · bahis sitesi oranı değildir.{forecast.risk.confidence === "cautious" ? " · Sınırlı analiz" : ""}</span>
+                      <small>{t("analysis.riskPick")}</small>
+                      <strong>{market(forecast.risk.market, match)}</strong>
+                      <span className="subtle xs">{t("analysis.fairOdds", { odds: fmt.decimal(1 / forecast.risk.p, 2) })}{forecast.risk.confidence === "cautious" ? t("analysis.limitedTag") : ""}</span>
                       {riskState && <div style={{ marginTop: 6 }}><span className={`badge badge--${riskState.tone} badge--wrap`}>{riskState.label}</span></div>}
                     </div>
-                    <div className="risk-pick__prob"><small>Olasılık</small><strong>{(forecast.risk.p * 100).toFixed(1)}%</strong></div>
+                    <div className="risk-pick__prob"><small>{t("analysis.probability")}</small><strong>{fmt.percent(forecast.risk.p)}</strong></div>
                   </div>
-                ) : <div className="pick-card pick-card--empty"><span className="eyebrow eyebrow--plain">Zor alternatif</span><p className="muted small" style={{ marginTop: 8 }}>Bu maç için uygun bir alternatif üretilemedi.</p></div>}
+                ) : <div className="pick-card pick-card--empty"><span className="eyebrow eyebrow--plain">{t("analysis.riskPick")}</span><p className="muted small" style={{ marginTop: 8 }}>{t("analysis.noRisk")}</p></div>}
               </div>
             </section>
 
             <section className="card card--pad-lg reveal" style={{ "--i": 3 }} aria-labelledby="prob-title">
-              <SectionHead eyebrow="Yeni sistemin gol beklentisi" title="Skor olasılık haritası" id="prob-title" description="Her hücre, seçili modelin gol beklentisinden hesaplanan kesin skor olasılığıdır." />
+              <SectionHead eyebrow={t("analysis.gridEyebrow")} title={t("analysis.gridTitle")} id="prob-title" description={t("analysis.gridDesc")} />
               {ms.isPremium ? <div className="grid-2" style={{ "--gap": "22px", alignItems: "start" }}>
                 <ScoreHeatmap grid={grid} home={match.home} away={match.away} />
                 <div className="stack">
                   <div className="metric-tiles metric-tiles--goals">
-                    <div className="metric-tile"><small>Beklenen gol</small><strong>{forecast.lh.toFixed(2)}<em>–</em>{forecast.la.toFixed(2)}</strong><span className="truncate">{match.home} · {match.away}</span></div>
-                    <div className="metric-tile"><small>En olası skor</small><strong>{forecast.exact.x}<em>–</em>{forecast.exact.y}</strong><span>Isı haritasında koyu hücre</span></div>
+                    <div className="metric-tile"><small>{t("analysis.expectedGoals")}</small><strong>{fmt.decimal(forecast.lh, 2)}<em>–</em>{fmt.decimal(forecast.la, 2)}</strong><span className="truncate">{match.home} · {match.away}</span></div>
+                    <div className="metric-tile"><small>{t("analysis.likelyScoreShort")}</small><strong>{forecast.exact.x}<em>–</em>{forecast.exact.y}</strong><span>{t("analysis.darkCell")}</span></div>
                   </div>
                   <ScoreBars grid={grid} limit={5} />
                 </div>
-              </div> : <PremiumGate title="Skor olasılık haritası Premium'da">Kesin skor olasılıkları ve en olası skor dağılımı Premium üyelere açıktır. Ana tahmin ve zor alternatif ücretsiz planda da görünür.</PremiumGate>}
+              </div> : <PremiumGate title={t("analysis.gridGateTitle")}>{t("analysis.gridGateText")}</PremiumGate>}
               <div className="inset" style={{ marginTop: 18 }}>
-                <h3 className="h3" style={{ marginBottom: 10 }}>Seçilen modelin değerlendirme dayanağı</h3>
+                <h3 className="h3" style={{ marginBottom: 10 }}>{t("analysis.basisTitle")}</h3>
                 <ul className="bullet-list">
-                  <li>Elo ve saha avantajı {match.home} tarafında {Math.round((forecast.homeElo ?? home.elo) + 60 - (forecast.awayElo ?? away.elo))} puan gösteriyor.</li>
-                  <li>Model, takımların geçmiş performansını ve maç öncesi Elo gücünü değerlendirir.</li>
-                  <li>Beklenen gol: {forecast.lh.toFixed(2)}–{forecast.la.toFixed(2)}. Yeni model, maç öncesi takım gücü ve geçmiş gol dağılımlarını kullanır.</li>
+                  <li>{t("analysis.basis1", { team: match.home, n: Math.round((forecast.homeElo ?? home.elo) + 60 - (forecast.awayElo ?? away.elo)) })}</li>
+                  <li>{t("analysis.basis2")}</li>
+                  <li>{t("analysis.basis3", { xg: `${fmt.decimal(forecast.lh, 2)}–${fmt.decimal(forecast.la, 2)}` })}</li>
                 </ul>
               </div>
             </section>
           </div>
 
           <section className="card card--pad-lg reveal" style={{ "--i": 3 }} aria-labelledby="cmp-title">
-            <SectionHead eyebrow="Kafa kafaya" title="Takım karşılaştırması" id="cmp-title" description="Maç tarihinden önceki kayıtlı maçlara göre." />
+            <SectionHead eyebrow={t("analysis.h2hEyebrow")} title={t("analysis.h2hTitle")} id="cmp-title" description={t("analysis.h2hDesc")} />
             <div className="cmp-head">
               <div><TeamCrest name={match.home} size={30} appearance="tile" /><b className="truncate">{match.home}</b></div>
               <em>vs</em>
@@ -292,13 +294,13 @@ function AnalysisContent() {
             </div>
             <div className="cmp-list">
               <CompareRow label="Elo" home={home?.elo} away={away?.elo} format={(v) => Math.round(v)} />
-              <CompareRow label="Galibiyet oranı" home={rate(ho)} away={rate(ao)} format={pctFmt} />
-              <CompareRow label={"Saha formu"} home={rate(hv)} away={rate(av)} format={pctFmt} />
-              <CompareRow label="Attığı gol / maç" home={ho?.played ? ho.gf : null} away={ao?.played ? ao.gf : null} format={(v) => v.toFixed(2)} />
-              <CompareRow label="Yediği gol / maç" home={ho?.played ? ho.ga : null} away={ao?.played ? ao.ga : null} format={(v) => v.toFixed(2)} higherIsBetter={false} />
-              <CompareRow label="Kayıtlı maç" home={ho?.played} away={ao?.played} format={(v) => v} />
+              <CompareRow label={t("analysis.winRate")} home={rate(ho)} away={rate(ao)} format={pctFmt} />
+              <CompareRow label={t("analysis.venueForm")} home={rate(hv)} away={rate(av)} format={pctFmt} />
+              <CompareRow label={t("analysis.goalsFor")} home={ho?.played ? ho.gf : null} away={ao?.played ? ao.gf : null} format={(v) => fmt.decimal(v, 2)} />
+              <CompareRow label={t("analysis.goalsAgainst")} home={ho?.played ? ho.ga : null} away={ao?.played ? ao.ga : null} format={(v) => fmt.decimal(v, 2)} higherIsBetter={false} />
+              <CompareRow label={t("analysis.recorded")} home={ho?.played} away={ao?.played} format={(v) => v} />
             </div>
-            <p className="subtle xs" style={{ marginTop: 16 }}>Saha formu: ev sahibinin iç saha, deplasman takımının dış saha maçları.</p>
+            <p className="subtle xs" style={{ marginTop: 16 }}>{t("analysis.venueNote")}</p>
           </section>
         </div>
       )}
@@ -309,7 +311,7 @@ function AnalysisContent() {
         <TeamCard name={match.home} side="home" rating={home} results={results} date={date} />
         <TeamCard name={match.away} side="away" rating={away} results={results} date={date} />
       </div>}
-      <p className="subtle xs">Model yaklaşımı: Elo farkı, saha avantajı, son 5 maçın golleri ve Poisson skor dağılımı. Kayıtlı maç önü tahmin, skor girildikten sonra değişmez. Olasılıklar sonuç garantisi değildir.</p>
+      <p className="subtle xs">{t("analysis.footnote")}</p>
       {status && <p role="status">{status}</p>}
     </div>
   );

@@ -3,12 +3,15 @@
 import NextLink from "next/link";
 import { useEffect, useState } from "react";
 import { Icon } from "@/components/ui/icons";
+import { LanguageSwitcher, useI18n } from "@/components/i18n";
+import { TRIAL_DAYS } from "@/lib/plans.mjs";
 
-const sections = [["#onizleme", "Ürün"], ["#ozellikler", "Özellikler"], ["#nasil-calisir", "Nasıl çalışır"], ["#paketler", "Paketler"], ["#sss", "SSS"]];
+const sections = [["#onizleme", "navProduct"], ["#ozellikler", "navFeatures"], ["#nasil-calisir", "navHow"], ["#paketler", "navPlans"], ["#sss", "navFaq"]];
 
 export function LandingHeader({ signedIn }) {
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
+  const { t } = useI18n();
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 12);
     onScroll();
@@ -20,28 +23,30 @@ export function LandingHeader({ signedIn }) {
   return (
     <header className="lh" data-scrolled={scrolled || open}>
       <div className="lh__inner">
-        <NextLink href="/" className="lh__brand" aria-label="MatchLens ana sayfa"><img src="/matchlens-logo-dark.png" alt="MatchLens" width="120" height="40" /></NextLink>
-        <nav className="lh__nav" aria-label="Sayfa bölümleri">
-          {sections.map(([href, label]) => <a key={href} href={href}>{label}</a>)}
+        <NextLink href="/" className="lh__brand" aria-label={t("landing.homeLabel")}><img src="/matchlens-logo-dark.png" alt="MatchLens" width="120" height="40" /></NextLink>
+        <nav className="lh__nav" aria-label={t("landing.navSections")}>
+          {sections.map(([href, label]) => <a key={href} href={href}>{t(`landing.${label}`)}</a>)}
         </nav>
         <div className="lh__cta">
+          <LanguageSwitcher className="lh__lang" />
           {signedIn ? (
-            <NextLink href="/dashboard" className="btn btn--primary">Dashboard <Icon name="arrowRight" /></NextLink>
+            <NextLink href="/dashboard" className="btn btn--primary">{t("common.dashboard")} <Icon name="arrowRight" /></NextLink>
           ) : (
             <>
-              <NextLink href="/login" className="btn">Giriş yap</NextLink>
-              <NextLink href="/register" className="btn btn--primary">7 gün Premium dene</NextLink>
+              <NextLink href="/login" className="btn">{t("landing.login")}</NextLink>
+              <NextLink href="/register" className="btn btn--primary">{t("landing.tryPremium", { days: TRIAL_DAYS })}</NextLink>
             </>
           )}
         </div>
-        <button type="button" className="btn btn--icon lh__toggle" aria-label={open ? "Menüyü kapat" : "Menüyü aç"} aria-expanded={open} aria-controls="lp-mobile-menu" onClick={() => setOpen((v) => !v)}>
+        <button type="button" className="btn btn--icon lh__toggle" aria-label={open ? t("nav.closeMenu") : t("nav.openMenu")} aria-expanded={open} aria-controls="lp-mobile-menu" onClick={() => setOpen((v) => !v)}>
           <Icon name={open ? "close" : "menu"} />
         </button>
       </div>
       {open && (
-        <nav id="lp-mobile-menu" className="lh__mobile" aria-label="Mobil menü" onClick={() => setOpen(false)}>
-          {sections.map(([href, label]) => <a key={href} href={href}>{label}</a>)}
-          {signedIn ? <NextLink href="/dashboard" className="btn btn--primary btn--block">Dashboard</NextLink> : <><NextLink href="/login" className="btn btn--block">Giriş yap</NextLink><NextLink href="/register" className="btn btn--primary btn--block">Ücretsiz başla</NextLink></>}
+        <nav id="lp-mobile-menu" className="lh__mobile" aria-label={t("landing.navMobile")}>
+          <LanguageSwitcher className="lh__mobile-lang" />
+          {sections.map(([href, label]) => <a key={href} href={href} onClick={() => setOpen(false)}>{t(`landing.${label}`)}</a>)}
+          {signedIn ? <NextLink href="/dashboard" className="btn btn--primary btn--block">{t("common.dashboard")}</NextLink> : <><NextLink href="/login" className="btn btn--block">{t("landing.login")}</NextLink><NextLink href="/register" className="btn btn--primary btn--block">{t("landing.startFree")}</NextLink></>}
         </nav>
       )}
     </header>

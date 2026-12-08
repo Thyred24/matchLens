@@ -1,7 +1,8 @@
 import { AuthLayout } from "@/components/auth/auth-layout";
 import { ForgotForm } from "@/components/auth/forms";
+import { pageTitle } from "@/lib/i18n/server";
 
-export const metadata = { title: "Parolamı unuttum" };
+export const generateMetadata = () => pageTitle("meta.forgot");
 
 export default function ForgotPasswordPage() {
   return <AuthLayout><ForgotForm /></AuthLayout>;

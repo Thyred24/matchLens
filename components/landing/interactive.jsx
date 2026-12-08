@@ -29,7 +29,7 @@ export function TypedText({ phrases, className = "" }) {
 }
 
 /** Browser-framed product preview whose tabs rotate automatically until the visitor picks one. */
-export function ProductPreview({ tabs }) {
+export function ProductPreview({ tabs, label }) {
   const [active, setActive] = useState(0);
   const [auto, setAuto] = useState(true);
   const ref = useRef(null);
@@ -48,7 +48,7 @@ export function ProductPreview({ tabs }) {
   }, [active, auto, visible, tabs.length]);
   return (
     <div ref={ref} className="pp" data-animate>
-      <div className="pp__tabs" role="tablist" aria-label="Ürün önizlemesi">
+      <div className="pp__tabs" role="tablist" aria-label={label}>
         {tabs.map((tab, i) => (
           <button key={tab.id} type="button" role="tab" id={`pp-tab-${tab.id}`} aria-selected={i === active} aria-controls={`pp-panel-${tab.id}`} onClick={() => { setActive(i); setAuto(false); }}>
             <Icon name={tab.icon} /> {tab.label}

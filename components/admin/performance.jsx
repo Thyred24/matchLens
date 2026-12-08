@@ -7,15 +7,18 @@ import { compareCompletedModels } from "@/lib/model-comparison";
 import { useFootballStore } from "@/components/store";
 import { Icon } from "@/components/ui/icons";
 import { Alert, EmptyState, Stat } from "@/components/ui";
+import { useI18n } from "@/components/i18n";
 
-const MODELS = [["active", "Eski sistem", "text-green"], ["learned", "Yeni sistem (seçili)", "text-blue"], ["hybrid", "Hibrit", "text-violet"]];
-const pct = (v) => (v == null || !Number.isFinite(v) ? "—" : `%${Math.round(v * 100)}`);
-const dec = (v) => (v == null || !Number.isFinite(v) ? "—" : v.toFixed(3));
+// [model key, catalog key (full label), css class, catalog key (short label)]
+const MODELS = [["active", "modelOld", "text-green", "modelOld"], ["learned", "modelNew", "text-blue", "modelNewShort"], ["hybrid", "modelHybrid", "text-violet", "modelHybrid"]];
 const competitionKey = (value) => String(value || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLocaleLowerCase("tr").replace(/[^a-z0-9]/g, "");
-const winnerNames = { active: "Eski", learned: "Yeni", hybrid: "Hibrit" };
+const winnerNames = { active: "winOld", learned: "winNew", hybrid: "winHybrid" };
 
 export function AdminPerformance() {
   const { fixtures, forecasts, results, hydrated } = useFootballStore();
+  const { t, fmt, rich, message, market: localizeMarket } = useI18n();
+  const pct = (v) => (v == null || !Number.isFinite(v) ? "—" : fmt.percent0(v));
+  const dec = (v) => (v == null || !Number.isFinite(v) ? "—" : fmt.decimal(v, 3));
   // Same record preparation as the Tahmin performansı page; model functions are only called, never changed.
   const all = useMemo(() => {
     const matchById = new Map(getAllMatches(fixtures, results).map((m) => [String(m.id), m]));
@@ -42,32 +45,32 @@ export function AdminPerformance() {
   return (
     <div className="stack stack-lg">
       <div className="grid-4" style={{ "--gap": "12px" }}>
-        <div className="card reveal"><Stat icon="layers" label="Tahmin kaydı" value={all.length} hint={`${scored.length} sonuçlanmış`} /></div>
-        <div className="card reveal" style={{ "--i": 1 }}><Stat icon="clock" tone="blue" label="Maç önü" value={preMatch.length} hint="Maçtan önce kaydedilen snapshot" /></div>
-        <div className="card reveal" style={{ "--i": 2 }}><Stat icon="refresh" tone="amber" label="Geriye dönük" value={all.length - preMatch.length} hint="Sonradan üretilen test kaydı" /></div>
-        <div className="card reveal" style={{ "--i": 3 }}><Stat icon="target" tone="mint" label="Değerlendirilen maç" value={overall?.evaluationMatches ?? 0} hint={`${overall?.trainingMatches ?? 0} eğitim maçı`} /></div>
+        <div className="card reveal"><Stat icon="layers" label={t("admin.predRecords")} value={all.length} hint={t("admin.settledN", { n: scored.length })} /></div>
+        <div className="card reveal" style={{ "--i": 1 }}><Stat icon="clock" tone="blue" label={t("admin.prematch")} value={preMatch.length} hint={t("admin.prematchHint")} /></div>
+        <div className="card reveal" style={{ "--i": 2 }}><Stat icon="refresh" tone="amber" label={t("admin.backtest")} value={all.length - preMatch.length} hint={t("admin.backtestHint")} /></div>
+        <div className="card reveal" style={{ "--i": 3 }}><Stat icon="target" tone="mint" label={t("admin.evaluated")} value={overall?.evaluationMatches ?? 0} hint={t("admin.trainingN", { n: overall?.trainingMatches ?? 0 })} /></div>
       </div>
 
-      <Alert tone="info">Kullanıcılara gösterilen model <strong>yeni sistemdir</strong>. Eski ve hibrit modeller yalnızca aynı maç örneklerinde karşılaştırma için hesaplanır. Bu ekran model kodunu veya Elo kayıtlarını değiştirmez. Veriler etkin kayıt alanından (bulut veya bu tarayıcı) okunur; <NextLink href="/performance" className="link">kullanıcı görünümü</NextLink>.</Alert>
+      <Alert tone="info">{rich("admin.perfInfo", { b: (x) => <strong>{x}</strong>, link: (x) => <NextLink href="/performance" className="link">{x}</NextLink> })}</Alert>
 
       {!overall || overall.unavailable ? (
-        <div className="card"><EmptyState icon="chart" title="Karşılaştırma yapılamıyor">{overall?.unavailable || "Model verisi hazırlanamadı."}</EmptyState></div>
+        <div className="card"><EmptyState icon="chart" title={t("admin.noCompare")}>{overall?.unavailable ? message(overall.unavailable) : t("admin.noModelData")}</EmptyState></div>
       ) : !overall.evaluationMatches ? (
-        <div className="card"><EmptyState icon="chart" title="Değerlendirilecek maç yok">Başlangıç tarihinden sonra sonuçlanmış ve tahmini bulunan maç olmadığında performans hesaplanamaz.</EmptyState></div>
+        <div className="card"><EmptyState icon="chart" title={t("admin.noEval")}>{t("admin.noEvalText")}</EmptyState></div>
       ) : (
         <>
           <section className="card card--pad reveal" style={{ "--i": 2 }} aria-labelledby="model-table-title">
             <div className="card-head">
-              <div><span className="eyebrow">Model bazında</span><h2 id="model-table-title" className="h2">Aynı {overall.evaluationMatches} maçta üç model</h2><p>1X2 isabeti, olasılık kalitesi (Brier, log loss — düşük = iyi) ve seçim isabetleri.</p></div>
-              {overall.score && <div className="score-box"><small>Karşılaştırma puanı (eski–yeni–hibrit)</small><strong className="num" style={{ fontSize: "1.1rem" }}>{overall.score.points.active.toFixed(1)} – {overall.score.points.learned.toFixed(1)} – {overall.score.points.hybrid.toFixed(1)}</strong></div>}
+              <div><span className="eyebrow">{t("admin.byModel")}</span><h2 id="model-table-title" className="h2">{t("admin.threeModels", { n: overall.evaluationMatches })}</h2><p>{t("admin.threeModelsText")}</p></div>
+              {overall.score && <div className="score-box"><small>{t("admin.comparePoints")}</small><strong className="num" style={{ fontSize: "1.1rem" }}>{fmt.decimal(overall.score.points.active, 1)} – {fmt.decimal(overall.score.points.learned, 1)} – {fmt.decimal(overall.score.points.hybrid, 1)}</strong></div>}
             </div>
             <div className="table-wrap"><table className="table" style={{ minWidth: 820 }}>
-              <thead><tr><th>Model</th><th className="num">1X2 isabet</th><th className="num">Brier (1X2)</th><th className="num">Log loss</th><th className="num">Gol pazarı Brier</th><th className="num">Ana tahmin</th><th className="num">Zor alternatif</th></tr></thead>
+              <thead><tr><th>{t("admin.thModel")}</th><th className="num">{t("admin.th1x2")}</th><th className="num">{t("admin.thBrier1x2")}</th><th className="num">{t("admin.thLogLoss")}</th><th className="num">{t("admin.thGoalBrier")}</th><th className="num">{t("admin.thMain")}</th><th className="num">{t("admin.thRisk")}</th></tr></thead>
               <tbody>{MODELS.map(([key, label, cls]) => {
                 const m = overall.models[key];
                 return (
                   <tr key={key}>
-                    <td className={`strong ${cls}`}>{label}</td>
+                    <td className={`strong ${cls}`}>{t(`admin.${label}`)}</td>
                     <td className="num">{m.hits}/{m.matches} · {pct(m.accuracy)}</td>
                     <td className="num">{dec(m.brier)}</td>
                     <td className="num">{dec(m.logLoss)}</td>
@@ -80,23 +83,23 @@ export function AdminPerformance() {
             </table></div>
             {overall.score && (
               <div className="row row--wrap" style={{ "--gap": "8px", marginTop: 14 }}>
-                {[["1X2 olasılıkları", "oneXtwo"], ["Gol bahisleri", "goals"], ["Ana tahmin", "main"], ["Zor alternatif", "risk"]].map(([label, key]) => (
-                  <span key={key} className="badge badge--neutral">{label}: {(overall.score.categories[key] || []).map((w) => winnerNames[w]).join(" / ") || "Veri yok"}</span>
+                {[[t("admin.cat1x2"), "oneXtwo"], [t("admin.catGoals"), "goals"], [t("admin.thMain"), "main"], [t("admin.thRisk"), "risk"]].map(([label, key]) => (
+                  <span key={key} className="badge badge--neutral">{label}: {(overall.score.categories[key] || []).map((w) => t(`admin.${winnerNames[w]}`)).join(" / ") || t("admin.noDataShort")}</span>
                 ))}
               </div>
             )}
           </section>
 
           <section className="card card--pad reveal" style={{ "--i": 3 }} aria-labelledby="league-title">
-            <div className="card-head"><div><span className="eyebrow">Lig bazında</span><h2 id="league-title" className="h2">Organizasyonlara göre yeni sistem</h2><p>Az örnekli liglerde oranlar hızlı değişir; örnek sayısını dikkate alın.</p></div></div>
+            <div className="card-head"><div><span className="eyebrow">{t("admin.byLeague")}</span><h2 id="league-title" className="h2">{t("admin.leagueTitle")}</h2><p>{t("admin.leagueText")}</p></div></div>
             <div className="table-wrap"><table className="table" style={{ minWidth: 820 }}>
-              <thead><tr><th>Organizasyon</th><th className="num">Maç</th><th className="num">1X2 isabet (yeni)</th><th className="num">Brier (yeni)</th><th className="num">Ana tahmin</th><th className="num">Zor alternatif</th><th className="num">1X2 isabet (eski / hibrit)</th></tr></thead>
+              <thead><tr><th>{t("admin.competition")}</th><th className="num">{t("admin.matches")}</th><th className="num">{t("admin.th1x2New")}</th><th className="num">{t("admin.thBrierNew")}</th><th className="num">{t("admin.thMain")}</th><th className="num">{t("admin.thRisk")}</th><th className="num">{t("admin.th1x2OldHybrid")}</th></tr></thead>
               <tbody>{byLeague.map(({ competition, report }) => {
                 const l = report.models.learned;
                 return (
                   <tr key={competition}>
                     <td className="strong" style={{ fontWeight: 600 }}>{competition}</td>
-                    <td className="num">{report.evaluationMatches}{report.evaluationMatches < 10 && <span className="badge badge--warning" style={{ marginLeft: 6 }}>az örnek</span>}</td>
+                    <td className="num">{report.evaluationMatches}{report.evaluationMatches < 10 && <span className="badge badge--warning" style={{ marginLeft: 6 }}>{t("admin.fewSamples")}</span>}</td>
                     <td className="num">{pct(l.accuracy)}</td>
                     <td className="num">{dec(l.brier)}</td>
                     <td className="num">{l.main?.hits ?? 0}/{l.main?.matches ?? 0} · {pct(l.main?.accuracy)}</td>
@@ -109,12 +112,12 @@ export function AdminPerformance() {
           </section>
 
           <section className="card card--pad reveal" style={{ "--i": 4 }} aria-labelledby="market-title">
-            <div className="card-head"><div><span className="eyebrow">Pazar bazında</span><h2 id="market-title" className="h2">Gol pazarları</h2><p>Her satır aynı bitmiş maçları karşılaştırır. İsabet: %50 eşiğiyle verilen evet/hayır kararının doğruluğu.</p></div></div>
+            <div className="card-head"><div><span className="eyebrow">{t("admin.byMarket")}</span><h2 id="market-title" className="h2">{t("admin.goalMarkets")}</h2><p>{t("admin.goalMarketsText")}</p></div></div>
             <div className="table-wrap"><table className="table" style={{ minWidth: 900 }}>
-              <thead><tr><th>Pazar</th>{MODELS.map(([key, label]) => <th key={key} className="num" colSpan={2}>{label.replace(" (seçili)", "")} · isabet / Brier</th>)}</tr></thead>
+              <thead><tr><th>{t("admin.thMarket")}</th>{MODELS.map(([key, , , short]) => <th key={key} className="num" colSpan={2}>{t("admin.hitBrier", { model: t(`admin.${short}`) })}</th>)}</tr></thead>
               <tbody>{(overall.goalMarkets || []).map((market) => (
                 <tr key={market.id}>
-                  <td className="strong" style={{ fontWeight: 600 }}>{market.label}</td>
+                  <td className="strong" style={{ fontWeight: 600 }}>{localizeMarket(market.label)}</td>
                   {MODELS.map(([key, , cls]) => [
                     <td key={`${key}-a`} className={`num ${cls}`}>{market[key].hits}/{market[key].matches} · {pct(market[key].accuracy)}</td>,
                     <td key={`${key}-b`} className="num">{dec(market[key].brier)}</td>,
@@ -125,7 +128,7 @@ export function AdminPerformance() {
           </section>
         </>
       )}
-      <p className="subtle xs"><Icon name="info" size={13} /> Başarı yüzdeleri yalnızca ilgili maçların sonuçlarını özetler; gelecekteki maçlar için garanti değildir.</p>
+      <p className="subtle xs"><Icon name="info" size={13} /> {t("admin.perfFoot")}</p>
     </div>
   );
 }

@@ -5,24 +5,28 @@ import { LandingHeader } from "./landing-header";
 import { HeroPitch } from "./hero-scene";
 import { CountUp, EloRace, RevealObserver } from "./motion";
 import { ProductPreview, TypedText } from "./interactive";
-import { formatDate } from "@/lib/football";
-import { formatElo, formatPercent, marketLabel } from "@/lib/ui-format";
 import { PricingCards } from "@/components/pricing";
-import { PREMIUM_PRICE_TRY, TRIAL_DAYS } from "@/lib/plans.mjs";
+import { FREE_COMPETITION, FREE_DAILY_UNLOCKS, TRIAL_DAYS } from "@/lib/plans.mjs";
+import { createI18n } from "@/lib/i18n/index.mjs";
+import { richText } from "@/lib/i18n/rich.mjs";
+import { LanguageSwitcher } from "@/components/i18n";
 import "./landing.css";
 
 const RING = 2 * Math.PI * 70;
 const pct1 = (v) => (Number.isFinite(v) ? v * 100 : 0);
-const dateShort = (d) => (d ? formatDate(d, { day: "numeric", month: "short" }) : "—");
-const HEADLINE_PHRASES = ["olasılıkla okuyun.", "Elo ile ölçün.", "veriyle doğrulayın."];
+// Server component: `L` is the i18n bundle for the visitor's language (createI18n), passed to each section.
+const dateShort = (L, d) => (d ? L.fmt.date(d, { day: "numeric", month: "short" }) : "—");
+/** Percent count-up: Turkish writes %61,2, English writes 61.2%. */
+const pctAffix = (L) => (L.locale === "tr" ? { prefix: "%" } : { suffix: "%" });
 
 /* ----------------------------------------------------------------- Hero card */
-function PerformanceCard({ perf, sample, leader }) {
+function PerformanceCard({ L, perf, sample, leader }) {
+  const { t, fmt } = L;
   if (!perf) {
     return (
       <div className="pc card">
-        <span className="eyebrow">Tahmin performansı</span>
-        <p className="muted small" style={{ marginTop: 12 }}>Performans özeti için henüz sonuçlanmış maç verisi yok. Eşitleme çalıştığında burada seçili modelin gerçek isabet oranı görünecek.</p>
+        <span className="eyebrow">{t("landing.perfTitle")}</span>
+        <p className="muted small" style={{ marginTop: 12 }}>{t("landing.perfEmpty")}</p>
       </div>
     );
   }
@@ -32,10 +36,10 @@ function PerformanceCard({ perf, sample, leader }) {
       <div className="pc card">
         <div className="pc__head">
           <div>
-            <span className="eyebrow">Muhtemel tahmin isabeti</span>
-            <p className="subtle xs" style={{ marginTop: 4 }}>Seçili model · {dateShort(perf.from)} – {dateShort(perf.to)}</p>
+            <span className="eyebrow">{t("landing.perfHead")}</span>
+            <p className="subtle xs" style={{ marginTop: 4 }}>{t("landing.perfModel", { from: dateShort(L, perf.from), to: dateShort(L, perf.to) })}</p>
           </div>
-          <span className="badge badge--mint badge--dot">{perf.evaluated} maç</span>
+          <span className="badge badge--mint badge--dot">{t("landing.matchesN", { n: perf.evaluated })}</span>
         </div>
         <div className="pc__body">
           <div className="pc__ring" style={{ "--c": RING, "--o": RING * (1 - p) }}>
@@ -45,29 +49,29 @@ function PerformanceCard({ perf, sample, leader }) {
               <circle cx="80" cy="80" r="70" className="pc__value" />
             </svg>
             <div className="pc__label">
-              <CountUp className="pc__pct" value={pct1(p)} decimals={1} prefix="%" delay={500} duration={1900} />
+              <CountUp className="pc__pct" value={pct1(p)} decimals={1} {...pctAffix(L)} delay={500} duration={1900} />
               <span className="num">{perf.main.hits}/{perf.main.matches}</span>
             </div>
           </div>
           <dl className="pc__stats">
-            {[["Zor alternatif", perf.risk.accuracy, `${perf.risk.hits}/${perf.risk.matches}`, "amber"], ["1X2 sonucu", perf.oneXtwo.accuracy, `${perf.oneXtwo.hits}/${perf.oneXtwo.matches}`, "blue"]].map(([label, value, sub, tone], i) => (
+            {[[t("landing.riskPick"), perf.risk.accuracy, `${perf.risk.hits}/${perf.risk.matches}`, "amber"], [t("landing.oneXtwo"), perf.oneXtwo.accuracy, `${perf.oneXtwo.hits}/${perf.oneXtwo.matches}`, "blue"]].map(([label, value, sub, tone], i) => (
               <div key={label} style={{ "--i": i }}>
                 <dt>{label}</dt>
-                <dd><b className="num">{formatPercent(value)}</b><span className="num">{sub}</span></dd>
+                <dd><b className="num">{fmt.percent(value)}</b><span className="num">{sub}</span></dd>
                 <div className={`pc__mini pc__mini--${tone}`}><span style={{ "--w": `${pct1(value)}%` }} /></div>
               </div>
             ))}
             <div style={{ "--i": 2 }}>
-              <dt>Brier skoru</dt>
-              <dd><b className="num">{perf.brier.toFixed(3)}</b><span>düşük = iyi</span></dd>
+              <dt>{t("landing.brier")}</dt>
+              <dd><b className="num">{fmt.decimal(perf.brier, 3)}</b><span>{t("landing.lowerBetter")}</span></dd>
             </div>
           </dl>
         </div>
         <div className="pc__recent">
-          <div className="row row--between"><small>Son {perf.recent.length} tahmin</small><small className="subtle">● tuttu · ● tutmadı</small></div>
+          <div className="row row--between"><small>{t("landing.lastN", { n: perf.recent.length })}</small><small className="subtle">{t("landing.hitMiss")}</small></div>
           <div className="pc__dots">
             {perf.recent.map((r, i) => (
-              <span key={`${r.home}-${r.date}-${i}`} className={`pc__dot ${r.hit === true ? "is-hit" : r.hit === false ? "is-miss" : ""}`} style={{ "--i": i }} title={`${r.home} – ${r.away}: ${r.market}`} />
+              <span key={`${r.home}-${r.date}-${i}`} className={`pc__dot ${r.hit === true ? "is-hit" : r.hit === false ? "is-miss" : ""}`} style={{ "--i": i }} title={`${r.home} – ${r.away}: ${L.market(r.market, r)}`} />
             ))}
           </div>
         </div>
@@ -76,27 +80,27 @@ function PerformanceCard({ perf, sample, leader }) {
             <div key={l.name} className="pc__league" style={{ "--i": i }}>
               <span className="truncate">{l.name}</span>
               <div className="pc__league-bar"><span style={{ "--w": `${pct1(l.accuracy)}%` }} /></div>
-              <b className="num">{formatPercent(l.accuracy)}</b>
+              <b className="num">{fmt.percent(l.accuracy)}</b>
             </div>
           ))}
         </div>
-        <p className="pc__note">Geriye dönük değerlendirme: her maç yalnızca o tarihten önceki verilerle tahmin edildi. Gelecek için garanti değildir.</p>
+        <p className="pc__note">{t("landing.perfNote")}</p>
       </div>
       {sample?.forecast?.main && (
         <div className="float-chip float-chip--a">
           <span className="float-chip__icon"><Icon name="target" /></span>
           <div>
-            <small>{sample.kind === "upcoming" ? "Sıradaki maç tahmini" : "Örnek maç"} · {sample.match.competition}</small>
+            <small>{sample.kind === "upcoming" ? t("landing.nextMatch") : t("landing.sampleMatch")} · {sample.match.competition}</small>
             <strong className="truncate">{sample.match.home} – {sample.match.away}</strong>
-            <span>{marketLabel(sample.forecast.main.market, sample.match)} <b className="num">{formatPercent(sample.forecast.main.p)}</b></span>
+            <span>{L.market(sample.forecast.main.market, sample.match)} <b className="num">{fmt.percent(sample.forecast.main.p)}</b></span>
           </div>
         </div>
       )}
       {leader && (
         <div className="float-chip float-chip--b">
           <TeamCrest name={leader.team} size={36} appearance="tile" />
-          <div><small>Elo lideri</small><strong>{leader.team}</strong></div>
-          <b className="num">{formatElo(leader.elo)}</b>
+          <div><small>{t("landing.eloLeader")}</small><strong>{leader.team}</strong></div>
+          <b className="num">{fmt.elo(leader.elo)}</b>
         </div>
       )}
     </div>
@@ -104,45 +108,47 @@ function PerformanceCard({ perf, sample, leader }) {
 }
 
 /* --------------------------------------------------------- Preview panels */
-function PreviewDashboard({ snapshot }) {
+function PreviewDashboard({ L, snapshot }) {
+  const { t, fmt } = L;
   const leader = snapshot.top[0];
   return (
     <div className="ppd">
       <div className="ppd__leader">
         <span className="leader-rank">#1</span>
-        <small>Elo lideri</small>
-        {leader && <div className="row" style={{ "--gap": "14px" }}><TeamCrest name={leader.team} size={54} appearance="hero" /><div><strong>{leader.team}</strong><span className="num">{formatElo(leader.elo)} Elo</span></div></div>}
+        <small>{t("landing.eloLeader")}</small>
+        {leader && <div className="row" style={{ "--gap": "14px" }}><TeamCrest name={leader.team} size={54} appearance="hero" /><div><strong>{leader.team}</strong><span className="num">{fmt.elo(leader.elo)} Elo</span></div></div>}
       </div>
       <div className="ppd__table">
-        <small className="ppd__title">Elo ilk beş</small>
-        {snapshot.top.slice(0, 5).map((t, i) => (
-          <div key={t.team} className="ppd__row" style={{ "--i": i }}>
+        <small className="ppd__title">{t("landing.eloTop5")}</small>
+        {snapshot.top.slice(0, 5).map((row, i) => (
+          <div key={row.team} className="ppd__row" style={{ "--i": i }}>
             <span className={`rank-badge ${i < 3 ? `rank-badge--${i + 1}` : ""}`}>{i + 1}</span>
-            <TeamCrest name={t.team} size={28} appearance="tile" />
-            <span className="truncate">{t.team}</span>
-            <b className="num">{formatElo(t.elo)}</b>
+            <TeamCrest name={row.team} size={28} appearance="tile" />
+            <span className="truncate">{row.team}</span>
+            <b className="num">{fmt.elo(row.elo)}</b>
           </div>
         ))}
       </div>
       <div className="ppd__fixtures">
-        <small className="ppd__title">Gelecek maçlar</small>
+        <small className="ppd__title">{t("landing.upcoming")}</small>
         <div className="ppd__chips">
           {snapshot.upcoming.slice(0, 4).map((m, i) => (
             <div key={m.id} className="ppd__chip" style={{ "--i": i }}>
               <span className="truncate">{m.competition}</span>
               <strong className="truncate">{m.home} – {m.away}</strong>
-              <em className="num">{dateShort(m.date)} · {m.time || "—"}</em>
+              <em className="num">{dateShort(L, m.date)} · {m.time || "—"}</em>
             </div>
           ))}
-          {!snapshot.upcoming.length && <p className="subtle small">Yaklaşan fikstür yok.</p>}
+          {!snapshot.upcoming.length && <p className="subtle small">{t("landing.noUpcoming")}</p>}
         </div>
       </div>
     </div>
   );
 }
 
-function PreviewAnalysis({ sample, grid }) {
-  if (!sample) return <p className="muted small" style={{ padding: 24 }}>Örnek maç bulunamadı.</p>;
+function PreviewAnalysis({ L, sample, grid }) {
+  const { t, fmt } = L;
+  if (!sample) return <p className="muted small" style={{ padding: 24 }}>{t("landing.noSample")}</p>;
   const { match, forecast } = sample;
   const probs = forecast.probs || {};
   const top = grid?.top || [];
@@ -150,27 +156,27 @@ function PreviewAnalysis({ sample, grid }) {
   return (
     <div className="ppa">
       <div className="ppa__match">
-        <div><TeamCrest name={match.home} size={52} appearance="tile" /><strong>{match.home}</strong><span className="num">{formatElo(sample.homeElo)}</span></div>
+        <div><TeamCrest name={match.home} size={52} appearance="tile" /><strong>{match.home}</strong><span className="num">{fmt.elo(sample.homeElo)}</span></div>
         <span className="vs-chip">VS</span>
-        <div><TeamCrest name={match.away} size={52} appearance="tile" /><strong>{match.away}</strong><span className="num">{formatElo(sample.awayElo)}</span></div>
+        <div><TeamCrest name={match.away} size={52} appearance="tile" /><strong>{match.away}</strong><span className="num">{fmt.elo(sample.awayElo)}</span></div>
       </div>
       <div className="ppa__grid">
         <div className="pick-main" style={{ gridTemplateColumns: "minmax(0,1fr) auto" }}>
-          <div><small>Muhtemel tahmin</small><strong>{marketLabel(forecast.main?.market, match)}</strong></div>
-          <div className="pick-main__prob"><small>Olasılık</small><strong>{formatPercent(forecast.main?.p)}</strong></div>
+          <div><small>{t("landing.mainPick")}</small><strong>{L.market(forecast.main?.market, match)}</strong></div>
+          <div className="pick-main__prob"><small>{t("landing.probability")}</small><strong>{fmt.percent(forecast.main?.p)}</strong></div>
         </div>
         {forecast.risk && (
-          <div className="risk-pick"><span className="risk-pick__icon"><Icon name="arrowUpRight" /></span><div style={{ minWidth: 0 }}><small>Zor alternatif</small><strong>{marketLabel(forecast.risk.market, match)}</strong></div><div className="risk-pick__prob"><small>Olasılık</small><strong>{formatPercent(forecast.risk.p)}</strong></div></div>
+          <div className="risk-pick"><span className="risk-pick__icon"><Icon name="arrowUpRight" /></span><div style={{ minWidth: 0 }}><small>{t("landing.riskPick")}</small><strong>{L.market(forecast.risk.market, match)}</strong></div><div className="risk-pick__prob"><small>{t("landing.probability")}</small><strong>{fmt.percent(forecast.risk.p)}</strong></div></div>
         )}
         <div className="ppa__probs">
-          {[["Ev sahibi", probs.MS1, ""], ["Beraberlik", probs.Beraberlik, "blue"], ["Deplasman", probs.MS2, "violet"]].map(([label, value, tone]) => (
-            <div key={label} className="prob-row"><span className="prob-row__label">{label}</span><div className={`bar ${tone ? `bar--${tone}` : ""}`}><span style={{ "--value": `${pct1(value)}%` }} /></div><span className="prob-row__value">{formatPercent(value)}</span></div>
+          {[[t("common.home_side"), probs.MS1, ""], [t("common.draw"), probs.Beraberlik, "blue"], [t("common.away_side"), probs.MS2, "violet"]].map(([label, value, tone]) => (
+            <div key={label} className="prob-row"><span className="prob-row__label">{label}</span><div className={`bar ${tone ? `bar--${tone}` : ""}`}><span style={{ "--value": `${pct1(value)}%` }} /></div><span className="prob-row__value">{fmt.percent(value)}</span></div>
           ))}
         </div>
         <div className="ppa__bars">
           {top.map((cell, i) => (
             <div key={`${cell.x}-${cell.y}`} className={`ppa__bar ${i === 0 ? "is-top" : ""}`} style={{ "--h": `${Math.max(10, (cell.p / topMax) * 100)}%`, "--i": i }}>
-              <span className="num">{Math.round(cell.p * 100)}%</span><i /><em className="num">{cell.x}-{cell.y}</em>
+              <span className="num">{fmt.percent0(cell.p)}</span><i /><em className="num">{cell.x}-{cell.y}</em>
             </div>
           ))}
         </div>
@@ -179,7 +185,8 @@ function PreviewAnalysis({ sample, grid }) {
   );
 }
 
-function PreviewElo({ snapshot }) {
+function PreviewElo({ L, snapshot }) {
+  const { fmt } = L;
   const rows = snapshot.race;
   const max = Math.max(...rows.map((r) => r.elo)), min = Math.min(...rows.map((r) => r.elo)) - 60;
   return (
@@ -190,7 +197,7 @@ function PreviewElo({ snapshot }) {
           <TeamCrest name={r.team} size={30} appearance="tile" />
           <span className="truncate">{r.team}</span>
           <div className="ppe__bar"><span style={{ "--w": `${((r.elo - min) / (max - min)) * 100}%` }} /></div>
-          <b className="num">{formatElo(r.elo)}</b>
+          <b className="num">{fmt.elo(r.elo)}</b>
           <em className={`num ${r.elo - r.baseline > 0 ? "text-green" : r.elo - r.baseline < 0 ? "text-red" : "subtle"}`}>{Math.round(r.elo - r.baseline) > 0 ? "+" : ""}{Math.round(r.elo - r.baseline)}</em>
         </div>
       ))}
@@ -198,22 +205,23 @@ function PreviewElo({ snapshot }) {
   );
 }
 
-function PreviewPerformance({ perf }) {
-  if (!perf) return <p className="muted small" style={{ padding: 24 }}>Henüz değerlendirilecek maç yok.</p>;
+function PreviewPerformance({ L, perf }) {
+  const { t, fmt } = L;
+  if (!perf) return <p className="muted small" style={{ padding: 24 }}>{t("landing.noEval")}</p>;
   return (
     <div className="ppp">
       <div className="ppp__cards">
-        {[["Muhtemel tahmin", perf.main, "mint"], ["Zor alternatif", perf.risk, "amber"], ["1X2 sonucu", perf.oneXtwo, "blue"]].map(([label, s, tone], i) => (
+        {[[t("landing.mainPick"), perf.main, "mint"], [t("landing.riskPick"), perf.risk, "amber"], [t("landing.oneXtwo"), perf.oneXtwo, "blue"]].map(([label, s, tone], i) => (
           <div key={label} className={`ppp__card ppp__card--${tone}`} style={{ "--i": i }}>
             <small>{label}</small>
-            <strong className="num">{formatPercent(s.accuracy)}</strong>
-            <span className="num">{s.hits}/{s.matches} maç</span>
+            <strong className="num">{fmt.percent(s.accuracy)}</strong>
+            <span className="num">{s.hits}/{s.matches} · {t("landing.matchesN", { n: s.matches })}</span>
             <div className={`bar ${tone === "amber" ? "bar--amber" : tone === "blue" ? "bar--blue" : ""}`}><span style={{ "--value": `${pct1(s.accuracy)}%` }} /></div>
           </div>
         ))}
       </div>
       <div className="ppp__leagues">
-        <small className="ppd__title">Organizasyonlara göre muhtemel tahmin isabeti</small>
+        <small className="ppd__title">{t("landing.byLeague")}</small>
         {perf.leagues.map((l, i) => (
           <div key={l.name} className="pc__league" style={{ "--i": i }}>
             <span className="truncate">{l.name}</span>
@@ -227,17 +235,18 @@ function PreviewPerformance({ perf }) {
 }
 
 /* ------------------------------------------------------------- Sections */
-function ScoreHeatmap({ sample, grid }) {
-  if (!sample || !grid) return <div className="card card--pad-lg"><p className="muted small">Örnek için uygun maç bulunamadı.</p></div>;
+function ScoreHeatmap({ L, sample, grid }) {
+  const { t, fmt } = L;
+  if (!sample || !grid) return <div className="card card--pad-lg"><p className="muted small">{t("landing.heatNoSample")}</p></div>;
   const best = grid.top[0];
   return (
     <div className="ls-visual card" data-animate>
       <div className="row row--between" style={{ marginBottom: 14 }}>
-        <span className="eyebrow">Skor olasılık ızgarası</span>
+        <span className="eyebrow">{t("landing.heatTitle")}</span>
         <span className="subtle xs truncate">{sample.match.home} – {sample.match.away}</span>
       </div>
       <div className="heat">
-        <span className="heat__axis heat__axis--y">{sample.match.home} golü →</span>
+        <span className="heat__axis heat__axis--y">{t("landing.goalsAxis", { team: sample.match.home })}</span>
         <div className="heat__grid" style={{ "--n": grid.size }}>
           <span className="heat__corner" />
           {Array.from({ length: grid.size }, (_, y) => <span key={`h${y}`} className="heat__colhead num">{y}</span>)}
@@ -246,22 +255,22 @@ function ScoreHeatmap({ sample, grid }) {
             ...Array.from({ length: grid.size }, (_, y) => {
               const cell = grid.cells.find((c) => c.x === x && c.y === y);
               const isBest = best && best.x === x && best.y === y;
-              return <span key={`${x}-${y}`} className={`heat__cell ${isBest ? "is-best" : ""}`} style={{ "--s": (cell.p / grid.max).toFixed(3), "--i": x + y }} title={`${x}-${y}: %${(cell.p * 100).toFixed(1)}`}>{cell.p >= 0.04 ? Math.round(cell.p * 100) : ""}</span>;
+              return <span key={`${x}-${y}`} className={`heat__cell ${isBest ? "is-best" : ""}`} style={{ "--s": (cell.p / grid.max).toFixed(3), "--i": x + y }} title={`${x}-${y}: ${fmt.percent(cell.p)}`}>{cell.p >= 0.04 ? Math.round(cell.p * 100) : ""}</span>;
             }),
           ])}
         </div>
-        <span className="heat__axis heat__axis--x">{sample.match.away} golü →</span>
+        <span className="heat__axis heat__axis--x">{t("landing.goalsAxis", { team: sample.match.away })}</span>
       </div>
       <div className="grid-3" style={{ "--gap": "10px", marginTop: 16 }}>
-        <div className="metric"><small>Ev sahibi xG</small><strong className="text-mint"><CountUp value={sample.forecast.lh} decimals={2} /></strong></div>
-        <div className="metric"><small>En olası skor</small><strong>{best.x}–{best.y}</strong></div>
-        <div className="metric"><small>Deplasman xG</small><strong className="text-blue"><CountUp value={sample.forecast.la} decimals={2} /></strong></div>
+        <div className="metric"><small>{t("landing.homeXg")}</small><strong className="text-mint"><CountUp value={sample.forecast.lh} decimals={2} /></strong></div>
+        <div className="metric"><small>{t("landing.likelyScore")}</small><strong>{best.x}–{best.y}</strong></div>
+        <div className="metric"><small>{t("landing.awayXg")}</small><strong className="text-blue"><CountUp value={sample.forecast.la} decimals={2} /></strong></div>
       </div>
     </div>
   );
 }
 
-function Orbit({ names }) {
+function Orbit({ names, label }) {
   return (
     <div className="orbit" data-animate aria-hidden="true">
       <div className="orbit__ring orbit__ring--1" />
@@ -273,39 +282,26 @@ function Orbit({ names }) {
           </div>
         ))}
       </div>
-      <div className="orbit__core"><img src="/matchlens-logo-light.png" alt="" width="110" height="37" /><small>Tek Elo havuzu</small></div>
+      <div className="orbit__core"><img src="/matchlens-logo-light.png" alt="" width="110" height="37" /><small>{label}</small></div>
     </div>
   );
 }
 
-const features = [
-  ["trophy", "Ortak Elo sıralaması", "Farklı liglerdeki kulüpler aynı ölçekte; ev sahibi avantajı ve maç tarihine göre güncelleme."],
-  ["target", "Açıklanabilir maç analizi", "Elo farkı, son beş maçın formu ve iç saha performansı tek ekranda gerekçesiyle."],
-  ["layers", "Ana tahmin + zor alternatif", "İkisi de aynı Poisson skor dağılımından; alternatif ana tahminle çelişmez."],
-  ["chart", "Ölçülebilir performans", "Maç önü ve geriye dönük kayıt ayrı; isabet, Brier ve log loss ile."],
-  ["search", "Veri kalitesi denetimi", "Gecikmiş sonuç, eksik skor ve eşleşmeyen takım adları yönetici panelinde."],
-  ["shield", "Hesaplar ve yönetim", "Rol tabanlı erişim, denetim kaydı ve güvenli parola sıfırlama."],
-];
+const FEATURE_ICONS = ["trophy", "target", "layers", "chart", "search", "shield"];
+const STEP_ICONS = ["download", "database", "trophy", "target"];
 
-const faqs = [
-  ["Hero'daki isabet oranı nasıl hesaplanıyor?", "Başlangıç tarihinden sonra oynanmış her maç, yalnızca o maçtan önceki verilerle seçili modele yeniden tahmin ettirilir ve muhtemel tahmin gerçek skorla karşılaştırılır. Bu geriye dönük bir testtir; maçtan önce kaydedilen tahminler uygulamada ayrıca gösterilir."],
-  ["Model yüzdeleri ne anlama geliyor?", "Yüzdeler, modelin geçmiş veriye dayanarak hesapladığı tahmini olasılıklardır. %60, benzer koşullarda yaklaşık her 10 maçın 6'sında o sonucun beklendiğini anlatır; tek bir maçı garanti etmez."],
-  ["MatchLens bir bahis platformu mu?", "Hayır. Oran sunmaz, bahis almaz ve bahis şirketi oranlarını göstermez. Tahminler analiz ve model performansını izlemek içindir."],
-  ["Veriler nereden geliyor?", "Fikstür ve skorlar SportScore'dan alınır ve veritabanına kaydedilir. Sağlayıcı verisi hatalı veya eksik olabilir; şüpheli kayıtlar yönetici panelinde işaretlenir."],
-  ["Ücretsiz planda neler var?", "Temel Elo sıralaması, gün içinde oynanacak Süper Lig maçlarından günde 3 maç analizi (ana tahmin ve zor alternatif), tahmin performansının genel özeti ve SportScore kaynak bilgisi. Diğer ligler, skor olasılık haritası ve eski maç ayrıntıları Premium'dadır."],
-  ["Premium ne kadar ve deneme var mı?", `Premium aylık ${PREMIUM_PRICE_TRY} TL. Kayıt olan herkes ilk ${TRIAL_DAYS} gün tüm Premium özelliklerini ücretsiz kullanır; deneme bitince hesap otomatik olarak ücretsiz plana döner. Çevrim içi ödeme altyapısı yakında; şimdilik Premium talepleri yönetici onayıyla etkinleşir.`],
-  ["Model neleri hesaba katmıyor?", "Kadro, sakatlık, ceza, teknik direktör değişimi ve rotasyon modelde kapsamlı yer almaz. Az geçmişi olan yeni takımlarda form bilgisi sınırlıdır. Model geliştikçe bu kapsamları da eklemek mümkün olacaktır."],
-];
-
-export function Landing({ snapshot, signedIn }) {
+export function Landing({ snapshot, signedIn, locale = "tr" }) {
+  const L = createI18n(locale);
+  const { t, fmt } = L;
   const { stats, sample, top, performance: perf } = snapshot;
-  const primary = signedIn ? { href: "/dashboard", label: "Dashboard'a git" } : { href: "/register", label: "Ücretsiz hesap oluştur" };
+  const primary = signedIn ? { href: "/dashboard", label: t("landing.ctaDashboard") } : { href: "/register", label: t("landing.ctaRegister") };
+  const planVars = { league: FREE_COMPETITION, n: FREE_DAILY_UNLOCKS, price: L.price.label, days: TRIAL_DAYS };
   const chips = [...stats.competitionNames, ...stats.competitionNames];
   const tabs = [
-    { id: "dashboard", path: "dashboard", label: "Dashboard", icon: "grid", content: <PreviewDashboard snapshot={snapshot} /> },
-    { id: "analysis", path: "analysis", label: "Maç analizi", icon: "target", content: <PreviewAnalysis sample={sample} grid={snapshot.scoreGrid} /> },
-    { id: "elo", path: "elo", label: "Elo sıralaması", icon: "trophy", content: <PreviewElo snapshot={snapshot} /> },
-    { id: "performance", path: "performance", label: "Performans", icon: "chart", content: <PreviewPerformance perf={perf} /> },
+    { id: "dashboard", path: "dashboard", label: t("landing.tabDashboard"), icon: "grid", content: <PreviewDashboard L={L} snapshot={snapshot} /> },
+    { id: "analysis", path: "analysis", label: t("landing.tabAnalysis"), icon: "target", content: <PreviewAnalysis L={L} sample={sample} grid={snapshot.scoreGrid} /> },
+    { id: "elo", path: "elo", label: t("landing.tabElo"), icon: "trophy", content: <PreviewElo L={L} snapshot={snapshot} /> },
+    { id: "performance", path: "performance", label: t("landing.tabPerformance"), icon: "chart", content: <PreviewPerformance L={L} perf={perf} /> },
   ];
   return (
     <div className="lp3">
@@ -316,33 +312,33 @@ export function Landing({ snapshot, signedIn }) {
         {/* ------------------------------------------------------------ Hero */}
         <section className="hero container" aria-labelledby="hero-title">
           <div className="hero__copy">
-            <span className="hero__chip rise" style={{ "--i": 0 }}><span className="hero__chip-dot" /> {perf ? `${perf.evaluated} bitmiş maçta ölçülmüş model` : "Elo tabanlı futbol analitiği"}</span>
+            <span className="hero__chip rise" style={{ "--i": 0 }}><span className="hero__chip-dot" /> {perf ? t("landing.heroChipMeasured", { n: perf.evaluated }) : t("landing.heroChipDefault")}</span>
             <h1 id="hero-title" className="hero__title rise" style={{ "--i": 1 }}>
-              Maçı skordan önce<br />
-              <TypedText phrases={HEADLINE_PHRASES} className="gradient-text" />
+              {t("landing.headline1")}<br />
+              <TypedText phrases={t("landing.headlinePhrases")} className="gradient-text" />
             </h1>
             <p className="hero__lead rise" style={{ "--i": 2 }}>
-              MatchLens; beş büyük Avrupa ligi, Süper Lig ve UEFA turnuvalarındaki {stats.teams} kulübü tek bir Elo ölçeğinde sıralar, her maç için açıklanabilir olasılıklar üretir ve her tahminin sonucunu şeffafça ölçer.
+              {t("landing.heroLead", { teams: stats.teams })}
             </p>
             <div className="hero__ctas rise" style={{ "--i": 3 }}>
               <NextLink href={primary.href} className="btn btn--primary btn--lg">{primary.label} <Icon name="arrowRight" /></NextLink>
-              <a href="#onizleme" className="btn btn--lg">Canlı önizleme</a>
+              <a href="#onizleme" className="btn btn--lg">{t("landing.ctaPreview")}</a>
             </div>
             <ul className="hero__ticks rise" style={{ "--i": 4 }}>
-              <li><Icon name="checkCircle" /> Ücretsiz hesap</li>
-              <li><Icon name="checkCircle" /> Bahis platformu değil</li>
-              <li><Icon name="checkCircle" /> Gerçek veriyle ölçüm</li>
+              <li><Icon name="checkCircle" /> {t("landing.tickFree")}</li>
+              <li><Icon name="checkCircle" /> {t("landing.tickNoBetting")}</li>
+              <li><Icon name="checkCircle" /> {t("landing.tickReal")}</li>
             </ul>
           </div>
           <div className="hero__visual rise" style={{ "--i": 2 }}>
             <HeroPitch />
-            <PerformanceCard perf={perf} sample={sample} leader={top[0]} />
+            <PerformanceCard L={L} perf={perf} sample={sample} leader={top[0]} />
           </div>
         </section>
 
         {/* ---------------------------------------------------- Competitions */}
-        <section className="comp" aria-label="Kapsanan organizasyonlar">
-          <p className="comp__title">{stats.competitions} organizasyon, tek güç ölçeği</p>
+        <section className="comp" aria-label={t("landing.compLabel")}>
+          <p className="comp__title">{t("landing.compTitle", { n: stats.competitions })}</p>
           <div className="comp__marquee">
             <div className="comp__track">
               {chips.map((name, i) => <span key={`${name}-${i}`} className="comp__chip" aria-hidden={i >= stats.competitionNames.length ? "true" : undefined}><Icon name="ball" /> {name}</span>)}
@@ -353,50 +349,47 @@ export function Landing({ snapshot, signedIn }) {
         {/* ------------------------------------------------- Product preview */}
         <section id="onizleme" className="sec container">
           <div className="sec__head" data-animate>
-            <span className="eyebrow">Ürün</span>
-            <h2 className="sec__title">Uygulamanın içi, canlı verilerle</h2>
-            <p>Aşağıdaki ekranlar ekran görüntüsü değil; bu sayfa açılırken veritabanından hesaplandı.</p>
+            <span className="eyebrow">{t("landing.productEyebrow")}</span>
+            <h2 className="sec__title">{t("landing.productTitle")}</h2>
+            <p>{t("landing.productText")}</p>
           </div>
-          <ProductPreview tabs={tabs} />
+          <ProductPreview tabs={tabs} label={t("landing.previewTabs")} />
         </section>
 
         {/* ----------------------------------------------------------- Stats */}
-        <section className="container" aria-label="Veri kapsamı">
+        <section className="container" aria-label={t("landing.statsLabel")}>
           <div className="ls-stats" data-animate>
-            <div className="ls-stat card"><span className="stat__label">Elo havuzundaki takım</span><CountUp className="ls-stat__value" value={stats.teams} /><span className="stat__hint">ortak ölçekte sıralanıyor</span></div>
-            <div className="ls-stat card"><span className="stat__label">Organizasyon</span><CountUp className="ls-stat__value" value={stats.competitions} duration={900} /><span className="stat__hint">6 lig + 3 UEFA turnuvası</span></div>
-            <div className="ls-stat card"><span className="stat__label">Model eğitim maçı</span><CountUp className="ls-stat__value" value={stats.historyMatches} /><span className="stat__hint">başlangıç veri seti</span></div>
-            <div className="ls-stat card"><span className="stat__label">{snapshot.live ? "Eşitlenmiş sonuç" : "Başlangıç tarihi"}</span>{snapshot.live ? <CountUp className="ls-stat__value" value={stats.liveResults} /> : <span className="ls-stat__value" style={{ fontSize: "1.4rem" }}>{formatDate(snapshot.asOf)}</span>}<span className="stat__hint">{snapshot.live ? `${stats.upcoming} yaklaşan fikstür` : "sonuçlar bu tarihten itibaren"}</span></div>
+            <div className="ls-stat card"><span className="stat__label">{t("landing.statTeams")}</span><CountUp className="ls-stat__value" value={stats.teams} /><span className="stat__hint">{t("landing.statTeamsHint")}</span></div>
+            <div className="ls-stat card"><span className="stat__label">{t("landing.statComps")}</span><CountUp className="ls-stat__value" value={stats.competitions} duration={900} /><span className="stat__hint">{t("landing.statCompsHint")}</span></div>
+            <div className="ls-stat card"><span className="stat__label">{t("landing.statHistory")}</span><CountUp className="ls-stat__value" value={stats.historyMatches} /><span className="stat__hint">{t("landing.statHistoryHint")}</span></div>
+            <div className="ls-stat card"><span className="stat__label">{snapshot.live ? t("landing.statSynced") : t("landing.statStart")}</span>{snapshot.live ? <CountUp className="ls-stat__value" value={stats.liveResults} /> : <span className="ls-stat__value" style={{ fontSize: "1.4rem" }}>{fmt.date(snapshot.asOf)}</span>}<span className="stat__hint">{snapshot.live ? t("landing.statUpcoming", { n: stats.upcoming }) : t("landing.statSince")}</span></div>
           </div>
         </section>
 
         {/* ----------------------------------------------------------- Orbit */}
         <section className="sec container orbit-sec">
           <div className="orbit-sec__copy" data-animate>
-            <span className="eyebrow">Tek havuz</span>
-            <h2 className="sec__title" style={{ textAlign: "left" }}>Dokuz organizasyon, tek Elo ölçeği</h2>
-            <p className="muted">Premier League'deki bir kulüp ile Süper Lig'deki rakibi aynı puan sisteminde karşılaştırılır. Liglerin başlangıç Elo puanı ise ligin kalitesine göre belli olur. UEFA maçları ligler arası köprü kurar; her sonuç maç tarihine göre işlenir.</p>
+            <span className="eyebrow">{t("landing.orbitEyebrow")}</span>
+            <h2 className="sec__title" style={{ textAlign: "left" }}>{t("landing.orbitTitle")}</h2>
+            <p className="muted">{t("landing.orbitText")}</p>
             <ul className="bullet-list" style={{ marginTop: 18 }}>
-              <li>Ev sahibi avantajı: +60 Elo puanı</li>
-              <li>Puan değişimi: 20 × (sonuç − beklenti)</li>
-              <li>Aynı gün oynanan maçlar toplu değerlendirilir</li>
-              <li>Listede olmayan kulüp 1500 ile başlar</li>
+              {t("landing.orbitBullets").map((item) => <li key={item}>{item}</li>)}
             </ul>
           </div>
-          <Orbit names={stats.competitionNames} />
+          <Orbit names={stats.competitionNames} label={t("landing.orbitCore")} />
         </section>
 
         {/* -------------------------------------------------------- Features */}
         <section id="ozellikler" className="sec container">
           <div className="sec__head" data-animate>
-            <span className="eyebrow">Özellikler</span>
-            <h2 className="sec__title">Analizden ölçüme ihtiyacınız olan her şey</h2>
-            <p>Her ekran aynı veri akışını kullanır: sonuç geldiğinde Elo güncellenir, olasılıklar yeniden hesaplanır ve kayıtlı tahminler değerlendirilir.</p>
+            <span className="eyebrow">{t("landing.featuresEyebrow")}</span>
+            <h2 className="sec__title">{t("landing.featuresTitle")}</h2>
+            <p>{t("landing.featuresText")}</p>
           </div>
           <div className="feat-grid">
-            {features.map(([icon, title, text], i) => (
+            {t("landing.features").map(([title, text], i) => (
               <article key={title} className="feat card" data-animate style={{ "--i": i % 3 }}>
-                <span className="feat__icon"><Icon name={icon} /></span>
+                <span className="feat__icon"><Icon name={FEATURE_ICONS[i]} /></span>
                 <h3>{title}</h3>
                 <p>{text}</p>
               </article>
@@ -408,13 +401,13 @@ export function Landing({ snapshot, signedIn }) {
         <section className="band">
           <div className="container band__inner">
             <div className="band__copy" data-animate>
-              <span className="eyebrow eyebrow--light">Neden MatchLens?</span>
-              <h2>Bir yüzde vermek kolay.<br /><span className="band__muted">Onu ölçmek ve açıklamak zor.</span></h2>
-              <p>Çoğu tahmin aracı tek bir sayıda durur. MatchLens o sayının nereden geldiğini, hangi alternatiflerin olduğunu ve geçmişte ne kadar tuttuğunu yan yana gösterir.</p>
+              <span className="eyebrow eyebrow--light">{t("landing.bandEyebrow")}</span>
+              <h2>{t("landing.bandTitle")}<br /><span className="band__muted">{t("landing.bandMuted")}</span></h2>
+              <p>{t("landing.bandText")}</p>
               <NextLink href={primary.href} className="btn btn--light btn--lg">{primary.label} <Icon name="arrowRight" /></NextLink>
             </div>
             <div className="band__list" data-animate style={{ "--i": 1 }}>
-              {["Hangi takım neden favori? Elo farkı, form ve iç saha", "En olası skor ve gol beklentisi (xG)", "Ana tahmin ve onu destekleyen zor alternatif", "Maç önü tahmin skor sonrası değiştirilmez", "Lig, tarih ve pazar bazında isabet", "Brier ve log loss ile olasılık kalitesi", "Eşleşmeyen takım ve gecikmiş skor uyarıları", "Rol tabanlı erişim ve denetim kaydı"].map((item, i) => (
+              {t("landing.bandItems").map((item, i) => (
                 <div key={item} className="band__item spot" style={{ "--i": i }}><Icon name="checkCircle" /> {item}</div>
               ))}
             </div>
@@ -425,37 +418,32 @@ export function Landing({ snapshot, signedIn }) {
         <section className="sec container">
           <div className="dive">
             <div className="dive__copy" data-animate>
-              <span className="eyebrow">Maç analizi</span>
-              <h2 className="sec__title" style={{ textAlign: "left" }}>Her skorun olasılığı görünür</h2>
-              <p className="muted">Elo farkı, ev sahibi avantajı ve son beş maçın gol üretimi iki gol beklentisine dönüşür. Poisson skor ızgarasından 1X2, toplam gol ve karşılıklı gol olasılıkları çıkar.</p>
+              <span className="eyebrow">{t("landing.diveAnalysisEyebrow")}</span>
+              <h2 className="sec__title" style={{ textAlign: "left" }}>{t("landing.diveAnalysisTitle")}</h2>
+              <p className="muted">{t("landing.diveAnalysisText")}</p>
             </div>
-            <ScoreHeatmap sample={sample} grid={snapshot.scoreGrid} />
+            <ScoreHeatmap L={L} sample={sample} grid={snapshot.scoreGrid} />
           </div>
           <div className="dive dive--flip">
             <div className="dive__copy" data-animate>
-              <span className="eyebrow">Elo hareketi</span>
-              <h2 className="sec__title" style={{ textAlign: "left" }}>Sıralama sonuçlarla nefes alır</h2>
-              <p className="muted">Başlangıç listesinden bugüne zirvedeki takımların nasıl yer değiştirdiğini izleyin. Her satır gerçek maç sonuçlarıyla güncellenen puanı gösterir.</p>
+              <span className="eyebrow">{t("landing.diveEloEyebrow")}</span>
+              <h2 className="sec__title" style={{ textAlign: "left" }}>{t("landing.diveEloTitle")}</h2>
+              <p className="muted">{t("landing.diveEloText")}</p>
             </div>
-            <div className="ls-visual card" data-animate><EloRace rows={snapshot.race} asOf={formatDate(snapshot.asOf, { day: "numeric", month: "short" })} /></div>
+            <div className="ls-visual card" data-animate><EloRace rows={snapshot.race} asOf={fmt.date(snapshot.asOf, { day: "numeric", month: "short" })} /></div>
           </div>
         </section>
 
         {/* ------------------------------------------------------ How it works */}
         <section id="nasil-calisir" className="sec container">
           <div className="sec__head" data-animate>
-            <span className="eyebrow">Nasıl çalışır</span>
-            <h2 className="sec__title">Sağlayıcıdan ekrana dört adım</h2>
+            <span className="eyebrow">{t("landing.howEyebrow")}</span>
+            <h2 className="sec__title">{t("landing.howTitle")}</h2>
           </div>
           <ol className="steps">
-            {[
-              ["download", "Veriyi alma", "Dokuz organizasyon için fikstür, saat, durum ve skor SportScore'dan taranır."],
-              ["database", "Saklama", "Maç kimliğiyle veritabanına yazılır; tekrar gelen kayıt güncellenir."],
-              ["trophy", "Elo güncelleme", "Skorlar tarih sırasıyla işlenir; aynı günün maçları toplu değerlendirilir."],
-              ["target", "Tahmin ve ölçüm", "Gol beklentisi, skor olasılıkları ve sonuç geldiğinde isabet."],
-            ].map(([icon, title, text], i) => (
+            {t("landing.steps").map(([title, text], i) => (
               <li key={title} className="step card" data-animate style={{ "--i": i }}>
-                <div className="step__top"><span className="feat__icon"><Icon name={icon} /></span><span className="step__num num">0{i + 1}</span></div>
+                <div className="step__top"><span className="feat__icon"><Icon name={STEP_ICONS[i]} /></span><span className="step__num num">0{i + 1}</span></div>
                 <h3>{title}</h3>
                 <p>{text}</p>
               </li>
@@ -466,18 +454,18 @@ export function Landing({ snapshot, signedIn }) {
         {/* --------------------------------------------------------- Pricing */}
         <section id="paketler" className="sec container pricing-sec">
           <div className="sec__head" data-animate>
-            <span className="eyebrow">Paketler</span>
-            <h2 className="sec__title">Ücretsiz başla, ihtiyacın büyüyünce <span className="gradient-text">Premium</span>'a geç</h2>
-            <p className="sec__lead">Her yeni hesap ilk {TRIAL_DAYS} gün tüm Premium özelliklerini ücretsiz kullanır. Modelin geçmiş başarı oranı, örnek sayısı ve kapsadığı dönem her planda açıktır.</p>
+            <span className="eyebrow">{t("landing.pricingEyebrow")}</span>
+            <h2 className="sec__title">{richText(t("landing.pricingTitle"), { g: (x) => <span className="gradient-text">{x}</span> })}</h2>
+            <p className="sec__lead">{t("landing.pricingLead", { days: TRIAL_DAYS })}</p>
           </div>
           <div data-animate style={{ "--i": 1 }}><PricingCards mode="landing" /></div>
         </section>
 
         {/* -------------------------------------------------------------- FAQ */}
         <section id="sss" className="sec container faq-sec">
-          <div className="sec__head" data-animate><span className="eyebrow">SSS</span><h2 className="sec__title">Sık sorulanlar</h2></div>
+          <div className="sec__head" data-animate><span className="eyebrow">{t("landing.faqEyebrow")}</span><h2 className="sec__title">{t("landing.faqTitle")}</h2></div>
           <div className="faq">
-            {faqs.map(([q, a], i) => (
+            {t("landing.faqs", planVars).map(([q, a], i) => (
               <details key={q} className="card" data-animate style={{ "--i": i }} open={i === 0}>
                 <summary>{q}<span aria-hidden="true" /></summary>
                 <p>{a}</p>
@@ -490,12 +478,12 @@ export function Landing({ snapshot, signedIn }) {
         <section className="container" style={{ paddingBottom: "clamp(56px, 8vw, 110px)" }}>
           <div className="cta" data-animate>
             <HeroPitch uid="cta" />
-            <span className="eyebrow eyebrow--light">Başlayın</span>
-            <h2>Sıradaki maçı veriyle okuyun</h2>
-            <p>Hesabınızı oluşturun; ilk {TRIAL_DAYS} gün tüm ligler, skor olasılık analizi ve kişisel tahmin takibi dahil Premium'u ücretsiz deneyin.</p>
+            <span className="eyebrow eyebrow--light">{t("landing.ctaEyebrow")}</span>
+            <h2>{t("landing.ctaTitle")}</h2>
+            <p>{t("landing.ctaText", { days: TRIAL_DAYS })}</p>
             <div className="row row--wrap" style={{ justifyContent: "center" }}>
               <NextLink href={primary.href} className="btn btn--light btn--lg">{primary.label} <Icon name="arrowRight" /></NextLink>
-              {!signedIn && <NextLink href="/login" className="btn btn--outline-light btn--lg">Giriş yap</NextLink>}
+              {!signedIn && <NextLink href="/login" className="btn btn--outline-light btn--lg">{t("landing.login")}</NextLink>}
             </div>
           </div>
         </section>
@@ -506,18 +494,19 @@ export function Landing({ snapshot, signedIn }) {
           <div className="lf__grid">
             <div className="stack stack-sm">
               <img src="/matchlens-logo-dark.png" alt="MatchLens" width="128" height="43" style={{ width: 128, height: "auto" }} />
-              <p>Seçilmiş Avrupa ligleri ve UEFA turnuvaları için Elo sıralaması, maç öncesi olasılık analizi ve tahmin performansı takibi.</p>
+              <p>{t("landing.footerText")}</p>
+              <LanguageSwitcher className="lf__lang" />
             </div>
-            <div><h4>Ürün</h4><ul><li><a href="#onizleme">Önizleme</a></li><li><a href="#ozellikler">Özellikler</a></li><li><a href="#nasil-calisir">Nasıl çalışır</a></li><li><a href="#paketler">Paketler</a></li><li><a href="#sss">SSS</a></li></ul></div>
+            <div><h4>{t("landing.footerProduct")}</h4><ul><li><a href="#onizleme">{t("landing.footerPreview")}</a></li><li><a href="#ozellikler">{t("landing.footerFeatures")}</a></li><li><a href="#nasil-calisir">{t("landing.footerHow")}</a></li><li><a href="#paketler">{t("landing.footerPlans")}</a></li><li><a href="#sss">{t("landing.footerFaq")}</a></li></ul></div>
             <div>
-              <h4>Hesap</h4>
+              <h4>{t("landing.footerAccount")}</h4>
               <ul>
-                {signedIn ? <li><NextLink href="/dashboard">Dashboard</NextLink></li> : <><li><NextLink href="/login">Giriş yap</NextLink></li><li><NextLink href="/register">Hesap oluştur</NextLink></li></>}
-                <li><a href="https://sportscore.com/" target="_blank" rel="noopener">Powered by SportScore</a></li>
+                {signedIn ? <li><NextLink href="/dashboard">{t("common.dashboard")}</NextLink></li> : <><li><NextLink href="/login">{t("landing.login")}</NextLink></li><li><NextLink href="/register">{t("landing.register")}</NextLink></li></>}
+                <li><a href="https://sportscore.com/" target="_blank" rel="noopener">{t("common.poweredBy")}</a></li>
               </ul>
             </div>
           </div>
-          <div className="lf__bottom"><span>© MatchLens by MTE</span><span>Model olasılıkları sonuç garantisi değildir · Bahis platformu değildir</span></div>
+          <div className="lf__bottom"><span>© MatchLens by MTE</span><span>{t("landing.footerBottom")}</span></div>
         </div>
       </footer>
     </div>

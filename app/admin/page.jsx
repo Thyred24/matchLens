@@ -1,8 +1,9 @@
 import { AdminOverview } from "@/components/admin/overview";
 import { Forbidden } from "@/components/ui";
 import { requireAdminOrNull } from "@/lib/server/auth/session";
+import { pageTitle } from "@/lib/i18n/server";
 
-export const metadata = { title: "Genel bakış" };
+export const generateMetadata = () => pageTitle("meta.adminOverview");
 
 export default async function AdminOverviewPage() {
   // Role is checked again here (not only in the layout) so the page never renders for non-admins.

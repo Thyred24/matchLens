@@ -2,9 +2,11 @@
 
 import { useState } from "react";
 import { Icon } from "./icons";
+import { useI18n } from "@/components/i18n";
 
 export function PasswordInput({ id, value, onChange, autoComplete = "current-password", invalid, placeholder, describedBy, name }) {
   const [visible, setVisible] = useState(false);
+  const { t } = useI18n();
   return (
     <div className="input-group">
       <input
@@ -20,7 +22,7 @@ export function PasswordInput({ id, value, onChange, autoComplete = "current-pas
         placeholder={placeholder}
         required
       />
-      <button type="button" className="input-group__btn" onClick={() => setVisible((v) => !v)} aria-label={visible ? "Parolayı gizle" : "Parolayı göster"} aria-pressed={visible}>
+      <button type="button" className="input-group__btn" onClick={() => setVisible((v) => !v)} aria-label={visible ? t("auth.hidePassword") : t("auth.showPassword")} aria-pressed={visible}>
         <Icon name={visible ? "eyeOff" : "eye"} />
       </button>
     </div>
@@ -40,11 +42,12 @@ export function passwordStrength(password) {
 
 export function StrengthMeter({ password }) {
   const level = passwordStrength(password);
-  const labels = ["", "Zayıf", "Orta", "İyi", "Güçlü"];
+  const { t } = useI18n();
+  const labels = t("auth.strength");
   return (
     <div className="stack stack-xs">
       <div className="strength" data-level={level} aria-hidden="true"><i /><i /><i /><i /></div>
-      <span className="field__hint" aria-live="polite">{password ? `Parola gücü: ${labels[level]}` : "En az 10 karakter; harf ve rakam içermeli."}</span>
+      <span className="field__hint" aria-live="polite">{password ? t("auth.strengthLabel", { level: labels[level] }) : t("auth.strengthHint")}</span>
     </div>
   );
 }

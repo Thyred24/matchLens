@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { TeamCrest } from "@/components/team-crest";
+import { useI18n } from "@/components/i18n";
 
 const prefersReduced = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -36,7 +37,8 @@ function useInView(ref, threshold = 0.4) {
 export function CountUp({ value, decimals = 0, prefix = "", suffix = "", duration = 1600, delay = 0, className }) {
   const ref = useRef(null);
   const seen = useInView(ref, 0.3);
-  const format = (n) => `${prefix}${new Intl.NumberFormat("tr-TR", { minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(n)}${suffix}`;
+  const { fmt } = useI18n();
+  const format = (n) => `${prefix}${new Intl.NumberFormat(fmt.tag, { minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(n)}${suffix}`;
   const [text, setText] = useState(format(value));
   const played = useRef(false);
   const shown = useRef(null);
@@ -58,7 +60,7 @@ export function CountUp({ value, decimals = 0, prefix = "", suffix = "", duratio
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [seen, value]);
+  }, [seen, value, fmt.tag]);
   return <span ref={ref} className={className}>{text}</span>;
 }
 
@@ -69,6 +71,7 @@ export function CountUp({ value, decimals = 0, prefix = "", suffix = "", duratio
 export function EloRace({ rows, asOf }) {
   const ref = useRef(null);
   const seen = useInView(ref, 0.35);
+  const { t } = useI18n();
   const [phase, setPhase] = useState("baseline");
   const rowRefs = useRef(new Map());
   const positions = useRef(new Map());
@@ -105,8 +108,8 @@ export function EloRace({ rows, asOf }) {
   return (
     <div ref={ref} className="race">
       <div className="race__head">
-        <span className="eyebrow eyebrow--plain">{phase === "baseline" ? `Başlangıç · ${asOf}` : "Güncel Elo"}</span>
-        {changed && <button type="button" className="btn btn--sm btn--ghost" onClick={replay}>Tekrar oynat</button>}
+        <span className="eyebrow eyebrow--plain">{phase === "baseline" ? t("landing.raceStart", { date: asOf }) : t("landing.raceCurrent")}</span>
+        {changed && <button type="button" className="btn btn--sm btn--ghost" onClick={replay}>{t("landing.raceReplay")}</button>}
       </div>
       <ol className="race__list">
         {ordered.map((row, index) => {

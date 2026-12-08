@@ -3,21 +3,26 @@ import { notFound } from "next/navigation";
 import { PageHead } from "@/components/ui";
 import { Icon } from "@/components/ui/icons";
 import { requireAdminOrNull } from "@/lib/server/auth/session";
+import { getI18n } from "@/lib/i18n/server";
 
-export const metadata = { title: { template: "%s · Yönetim · MatchLens", default: "Yönetim paneli" } };
+export async function generateMetadata() {
+  const { t } = await getI18n();
+  return { title: { template: t("meta.adminTemplate"), default: t("meta.admin") } };
+}
 
 export default async function AdminLayout({ children }) {
   const admin = await requireAdminOrNull("/admin");
   // Members never see that the admin area exists.
   if (!admin) notFound();
+  const { t } = await getI18n();
   return (
     <div className="stack stack-lg">
       <PageHead
-        eyebrow="Yönetim paneli"
+        eyebrow={t("admin.headEyebrow")}
         title="MatchLens"
-        accent="kontrol merkezi"
-        description="Kullanıcılar ve üyelikler, Premium talepleri, veri yönetimi, model performansı ve denetim kaydı. Elo ve model kodu buradan değiştirilmez."
-        actions={<span className="admin-badge"><Icon name="shield" /> {admin.name} · yönetici oturumu</span>}
+        accent={t("admin.headAccent")}
+        description={t("admin.headDesc")}
+        actions={<span className="admin-badge"><Icon name="shield" /> {t("admin.session", { name: admin.name })}</span>}
       />
       <div className="admin-tabs-wrap"><AdminTabs /></div>
       {children}

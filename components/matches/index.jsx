@@ -5,7 +5,6 @@ import NextLink from "next/link";
 import {
   competitionNames,
   data,
-  formatDate,
   getAllMatches,
   hasScore,
   isoDate,
@@ -23,6 +22,7 @@ import { Alert, EmptyState, PageHead } from "@/components/ui";
 import { ProbSplit } from "@/components/ui/viz";
 import { PremiumGate, useMembership } from "@/components/membership";
 import { FREE_COMPETITION } from "@/lib/plans.mjs";
+import { useI18n } from "@/components/i18n";
 
 // Kept from the previous screen for reference: quick Elo-only expected score (not used for picks).
 function expectedScore(home, away) {
@@ -39,6 +39,7 @@ function expectedScore(home, away) {
 void expectedScore;
 
 function FixtureDialog({ form, setForm, onClose, onSubmit }) {
+  const { t } = useI18n();
   const firstRef = useRef(null);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
@@ -53,20 +54,20 @@ function FixtureDialog({ form, setForm, onClose, onSubmit }) {
       <form className="dialog" role="dialog" aria-modal="true" aria-labelledby="fixture-title" onSubmit={onSubmit} onMouseDown={(e) => e.stopPropagation()}>
         <div className="dialog__head">
           <div className="stack stack-xs">
-            <span className="eyebrow">Maç takvimi</span>
-            <h2 id="fixture-title" className="h2">Fikstür ekle</h2>
+            <span className="eyebrow">{t("matches.calendar")}</span>
+            <h2 id="fixture-title" className="h2">{t("matches.addFixture")}</h2>
           </div>
-          <button type="button" className="btn btn--icon btn--ghost btn--sm" onClick={onClose} aria-label="Kapat"><Icon name="close" /></button>
+          <button type="button" className="btn btn--icon btn--ghost btn--sm" onClick={onClose} aria-label={t("common.close")}><Icon name="close" /></button>
         </div>
-        <p className="muted small" style={{ marginBottom: 16 }}>Takım adını Elo listesindeki yazılışıyla seç. Puan yoksa uygulama analiz üretmez.</p>
+        <p className="muted small" style={{ marginBottom: 16 }}>{t("matches.dialogHint")}</p>
         <div className="stack">
           <div className="grid-2" style={{ "--gap": "12px" }}>
             <div className="field">
-              <label htmlFor="fx-date">Tarih</label>
+              <label htmlFor="fx-date">{t("common.date")}</label>
               <input id="fx-date" ref={firstRef} className="input" type="date" min={data.asOf} required value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} />
             </div>
             <div className="field">
-              <label htmlFor="fx-competition">Turnuva</label>
+              <label htmlFor="fx-competition">{t("common.competition")}</label>
               <div className="select-wrap">
                 <select id="fx-competition" className="select" required value={form.competition} onChange={(e) => setForm({ ...form, competition: e.target.value })}>
                   {competitionNames.map((x) => <option key={x}>{x}</option>)}
@@ -76,29 +77,29 @@ function FixtureDialog({ form, setForm, onClose, onSubmit }) {
           </div>
           <div className="grid-2" style={{ "--gap": "12px" }}>
             <div className="field">
-              <label htmlFor="fx-home">Ev sahibi</label>
-              <input id="fx-home" className="input" list="next-team-options" required value={form.home} onChange={(e) => setForm({ ...form, home: e.target.value })} placeholder="Takım adı" />
+              <label htmlFor="fx-home">{t("common.home_side")}</label>
+              <input id="fx-home" className="input" list="next-team-options" required value={form.home} onChange={(e) => setForm({ ...form, home: e.target.value })} placeholder={t("matches.teamName")} />
             </div>
             <div className="field">
-              <label htmlFor="fx-away">Deplasman</label>
-              <input id="fx-away" className="input" list="next-team-options" required value={form.away} onChange={(e) => setForm({ ...form, away: e.target.value })} placeholder="Takım adı" />
+              <label htmlFor="fx-away">{t("common.away_side")}</label>
+              <input id="fx-away" className="input" list="next-team-options" required value={form.away} onChange={(e) => setForm({ ...form, away: e.target.value })} placeholder={t("matches.teamName")} />
             </div>
           </div>
           <datalist id="next-team-options">{data.ratings.map((r) => <option key={r.team} value={r.team} />)}</datalist>
           <div className="grid-2" style={{ "--gap": "12px" }}>
             <div className="field">
-              <label htmlFor="fx-time">Başlama saati (İstanbul)</label>
+              <label htmlFor="fx-time">{t("matches.kickoff")}</label>
               <input id="fx-time" className="input" type="time" value={form.time} onChange={(e) => setForm({ ...form, time: e.target.value })} />
             </div>
             <div className="field">
-              <label htmlFor="fx-stage">Hafta / aşama</label>
-              <input id="fx-stage" className="input" value={form.stage} onChange={(e) => setForm({ ...form, stage: e.target.value })} placeholder="Örn. 10. Hafta" />
+              <label htmlFor="fx-stage">{t("matches.stage")}</label>
+              <input id="fx-stage" className="input" value={form.stage} onChange={(e) => setForm({ ...form, stage: e.target.value })} placeholder={t("matches.stagePlaceholder")} />
             </div>
           </div>
         </div>
         <div className="dialog__foot">
-          <button type="button" className="btn btn--ghost" onClick={onClose}>Vazgeç</button>
-          <button type="submit" className="btn btn--primary"><Icon name="check" /> Maçı kaydet</button>
+          <button type="button" className="btn btn--ghost" onClick={onClose}>{t("common.cancel")}</button>
+          <button type="submit" className="btn btn--primary"><Icon name="check" /> {t("matches.saveMatch")}</button>
         </div>
       </form>
     </div>
@@ -108,6 +109,7 @@ function FixtureDialog({ form, setForm, onClose, onSubmit }) {
 export default function MatchesPage() {
   const { fixtures, results, forecasts, write, saveMessage, setSaveMessage, hydrated } = useFootballStore();
   const ms = useMembership();
+  const { t, fmt, market, message } = useI18n();
   const canEditFixtures = Boolean(ms.membership?.isAdmin);
   const [unlocking, setUnlocking] = useState("");
   const [unlockError, setUnlockError] = useState("");
@@ -116,7 +118,7 @@ export default function MatchesPage() {
     setUnlocking(String(match.id)); setUnlockError("");
     const result = await ms.unlock(match.id);
     setUnlocking("");
-    if (!result.ok) setUnlockError(result.error);
+    if (!result.ok) setUnlockError(result.error ? message(result.error) : t(result.fallback));
   };
   const [date, setDate] = useState(localDate()),
     [competition, setCompetition] = useState("all"),
@@ -175,7 +177,7 @@ export default function MatchesPage() {
   const finishedCount = visible.filter((m) => resultMap.has(String(m.id)) || hasScore(m)).length;
   const groups = [];
   for (const m of visible) {
-    const key = m.competition || "Diğer";
+    const key = m.competition || t("matches.other");
     let g = groups.find((x) => x.name === key);
     if (!g) { g = { name: key, rows: [] }; groups.push(g); }
     g.rows.push(m);
@@ -185,52 +187,52 @@ export default function MatchesPage() {
   return (
     <div className="stack stack-lg">
       <PageHead
-        eyebrow="Günlük maç takibi"
-        title={isToday ? "Bugünkü" : formatDate(date, { day: "numeric", month: "long" })}
-        accent="maçlar"
-        description="Maç önü tahminleri seçilen yeni model üretir. Skorlar veritabanına geldikten sonra açık uygulamada en geç 5 dakika içinde yenilenir."
-        actions={canEditFixtures ? <button type="button" className="btn btn--primary" disabled={!hydrated} onClick={openDialog}><Icon name="plus" /> Fikstür ekle</button> : !ms.isPremium ? <span className="badge badge--warning badge--dot">Ücretsiz plan · bugün {ms.remaining ?? ms.dailyLimit}/{ms.dailyLimit} analiz hakkı</span> : null}
+        eyebrow={t("matches.eyebrow")}
+        title={isToday ? t("matches.todays") : fmt.date(date, { day: "numeric", month: "long" })}
+        accent={t("matches.accent")}
+        description={t("matches.description")}
+        actions={canEditFixtures ? <button type="button" className="btn btn--primary" disabled={!hydrated} onClick={openDialog}><Icon name="plus" /> {t("matches.addFixture")}</button> : !ms.isPremium ? <span className="badge badge--warning badge--dot">{t("matches.freeQuota", { remaining: ms.remaining ?? ms.dailyLimit, limit: ms.dailyLimit })}</span> : null}
         loading={!hydrated}
         stats={hydrated ? [
-          { label: "Maç", value: visible.length, icon: "calendar", hint: formatDate(date) },
-          { label: "Analiz hazır", value: ready, icon: "checkCircle", tone: "brand", hint: "Elo puanı olan, sonucu beklenen" },
-          { label: "Sonuçlanan", value: finishedCount, icon: "target", tone: "green", hint: "Skoru eşitlenen maçlar" },
-          { label: "Elo eksik", value: pending.length - ready, icon: "alert", tone: pending.length - ready ? "amber" : undefined, hint: "Takım adı Elo listesiyle eşleşmedi" },
+          { label: t("matches.statMatches"), value: visible.length, icon: "calendar", hint: fmt.date(date) },
+          { label: t("matches.statReady"), value: ready, icon: "checkCircle", tone: "brand", hint: t("matches.statReadyHint") },
+          { label: t("matches.statFinished"), value: finishedCount, icon: "target", tone: "green", hint: t("matches.statFinishedHint") },
+          { label: t("matches.statMissing"), value: pending.length - ready, icon: "alert", tone: pending.length - ready ? "amber" : undefined, hint: t("matches.statMissingHint") },
         ] : null}
       />
 
       <div className="stack stack-sm reveal" style={{ "--i": 2 }}>
         <div className="day-strip">
-          <button type="button" className="icon-btn" onClick={() => shift(-1)} aria-label="Önceki gün"><Icon name="chevronLeft" /></button>
-          <div className="day-strip__days" role="group" aria-label="Gün seç">
+          <button type="button" className="icon-btn" onClick={() => shift(-1)} aria-label={t("matches.prevDay")}><Icon name="chevronLeft" /></button>
+          <div className="day-strip__days" role="group" aria-label={t("matches.pickDay")}>
             {days.map((d) => {
               const count = dayCounts.get(d) || 0;
               return (
-                <button key={d} type="button" className={`day-pill${d === localDate() ? " is-today" : ""}`} aria-pressed={d === date} onClick={() => setDate(d)} aria-label={`${formatDate(d)} · ${count} maç`}>
-                  <small>{d === localDate() ? "Bugün" : formatDate(d, { weekday: "short" })}</small>
-                  <strong>{formatDate(d, { day: "numeric" })}</strong>
+                <button key={d} type="button" className={`day-pill${d === localDate() ? " is-today" : ""}`} aria-pressed={d === date} onClick={() => setDate(d)} aria-label={t("matches.dayLabel", { date: fmt.date(d), n: count })}>
+                  <small>{d === localDate() ? t("common.today") : fmt.date(d, { weekday: "short" })}</small>
+                  <strong>{fmt.date(d, { day: "numeric" })}</strong>
                   <span className={count ? "has" : undefined}>{hydrated ? count : "–"}</span>
                 </button>
               );
             })}
           </div>
-          <button type="button" className="icon-btn" onClick={() => shift(1)} aria-label="Sonraki gün"><Icon name="chevronRight" /></button>
+          <button type="button" className="icon-btn" onClick={() => shift(1)} aria-label={t("matches.nextDay")}><Icon name="chevronRight" /></button>
           <div className="day-strip__tools">
-            <input type="date" className="input" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} aria-label="Tarih seç" />
-            <button type="button" className="btn btn--ghost btn--sm" onClick={() => setDate(localDate())} disabled={isToday}>Bugün</button>
+            <input type="date" className="input" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} aria-label={t("matches.pickDate")} lang={fmt.tag} />
+            <button type="button" className="btn btn--ghost btn--sm" onClick={() => setDate(localDate())} disabled={isToday}>{t("common.today")}</button>
           </div>
         </div>
-        <div className="chip-row" role="group" aria-label="Turnuva filtresi">
-          <button type="button" className="chip" aria-pressed={competition === "all"} onClick={() => setCompetition("all")}>{ms.isPremium ? "Tüm turnuvalar" : "Erişilebilir maçlar"} <em>{dayAll.length - hiddenCount}</em></button>
+        <div className="chip-row" role="group" aria-label={t("matches.compFilter")}>
+          <button type="button" className="chip" aria-pressed={competition === "all"} onClick={() => setCompetition("all")}>{ms.isPremium ? t("matches.allComps") : t("matches.accessible")} <em>{dayAll.length - hiddenCount}</em></button>
           {competitionNames.map((x) => ms.canSeeCompetition(x) ? (
             <button key={x} type="button" className="chip" aria-pressed={competition === x} onClick={() => setCompetition(competition === x ? "all" : x)} disabled={!compCounts.get(x) && competition !== x}>{x} <em>{compCounts.get(x) || 0}</em></button>
           ) : (
-            <NextLink key={x} href="/premium" className="chip chip--locked" title="Premium'a özel"><Icon name="lock" />{x} <em>{compCounts.get(x) || 0}</em></NextLink>
+            <NextLink key={x} href="/premium" className="chip chip--locked" title={t("matches.premiumOnly")}><Icon name="lock" />{x} <em>{compCounts.get(x) || 0}</em></NextLink>
           ))}
         </div>
       </div>
 
-      {!ms.isPremium && hiddenCount > 0 && <PremiumGate compact title={`Bu tarihte ${hiddenCount} maç daha var`}>Ücretsiz planda yalnızca {FREE_COMPETITION} maçları listelenir. Diğer ligler ve sınırsız analiz Premium'da.</PremiumGate>}
+      {!ms.isPremium && hiddenCount > 0 && <PremiumGate compact title={t("matches.moreMatches", { n: hiddenCount })}>{t("matches.moreMatchesText", { league: FREE_COMPETITION })}</PremiumGate>}
       {unlockError && <Alert tone="warning">{unlockError}</Alert>}
       {saveMessage && <Alert tone={/kaydedildi|saklandı/i.test(saveMessage) ? "success" : "warning"}>{saveMessage}</Alert>}
 
@@ -240,7 +242,7 @@ export default function MatchesPage() {
         <div className="stack stack-lg">
           {groups.map((group) => (
             <section key={group.name} className="comp-group" aria-label={group.name}>
-              <div className="comp-group__head"><span className="comp-group__dot" aria-hidden="true" /><h2>{group.name}</h2><span>{group.rows.length} maç</span></div>
+              <div className="comp-group__head"><span className="comp-group__dot" aria-hidden="true" /><h2>{group.name}</h2><span>{t("matches.matchesN", { n: group.rows.length })}</span></div>
               <div className="match-list">
                 {group.rows.map((m) => {
                   rowIndex += 1;
@@ -256,22 +258,22 @@ export default function MatchesPage() {
                     savedPrediction = forecasts.find((record) => String(record.matchId) === String(m.id)),
                     viewable = ms.canView(m),
                     learned = canAnalyze && viewable ? savedPrediction?.comparison?.learned || forecastNewSystem(m, results, home.elo, away.elo) : null;
-                  const badge = hasFinal ? ["badge--success", saved ? "Sonuç eşitlendi" : "Tamamlandı"] : done ? ["badge--neutral", "Tamamlandı"] : passed ? ["badge--warning", "Sonuç kaynağı bekleniyor"] : canAnalyze ? ["badge--mint badge--dot", "Analiz hazır"] : ["badge--warning", "Elo puanı eksik"];
+                  const badge = hasFinal ? ["badge--success", saved ? t("matches.synced") : t("matches.finished")] : done ? ["badge--neutral", t("matches.finished")] : passed ? ["badge--warning", t("matches.awaiting")] : canAnalyze ? ["badge--mint badge--dot", t("matches.ready")] : ["badge--warning", t("matches.eloMissing")];
                   const href = `/analysis?id=${encodeURIComponent(String(m.id))}`;
                   const scoreText = saved ? `${saved.homeGoals} – ${saved.awayGoals}` : hasScore(m) ? `${m.homeGoals} – ${m.awayGoals}` : null;
                   return (
                     <article key={m.id} className="card match-row reveal" style={{ "--status": statusColor, "--i": Math.min(rowIndex, 8) }}>
                       <div className="match-row__time">
                         <strong className={scoreText ? "is-score" : undefined}>{scoreText || matchTime(m) || "—"}</strong>
-                        <span>{scoreText ? "Maç sonucu" : m.kind === "seed" || m.kind === "custom" ? "İstanbul saati" : formatDate(isoDate(m), { day: "numeric", month: "short" })}</span>
+                        <span>{scoreText ? t("matches.fullTime") : m.kind === "seed" || m.kind === "custom" ? t("common.istanbulTime") : fmt.date(isoDate(m), { day: "numeric", month: "short" })}</span>
                         {m.stage && <span className="truncate">{m.stage}</span>}
                       </div>
-                      <NextLink href={href} className="match-row__teams" aria-label={`${m.home} – ${m.away} analizi`}>
+                      <NextLink href={href} className="match-row__teams" aria-label={t("matches.analysisOf", { home: m.home, away: m.away })}>
                         <div className="match-row__team">
                           <TeamCrest name={m.home} size={42} appearance="tile" />
                           <div style={{ minWidth: 0 }}><strong className="clamp-2">{m.home}</strong><span>{home ? Math.round(home.elo) : "—"} Elo</span></div>
                         </div>
-                        <div className="match-row__mid">{learned?.probs ? <ProbSplit probs={learned.probs} compact /> : !viewable && canAnalyze ? <span className="match-row__lock"><Icon name="lock" /> Kilitli</span> : <span className="match-row__vs">VS</span>}</div>
+                        <div className="match-row__mid">{learned?.probs ? <ProbSplit probs={learned.probs} compact /> : !viewable && canAnalyze ? <span className="match-row__lock"><Icon name="lock" /> {t("matches.locked")}</span> : <span className="match-row__vs">VS</span>}</div>
                         <div className="match-row__team match-row__team--away">
                           <TeamCrest name={m.away} size={42} appearance="tile" />
                           <div style={{ minWidth: 0 }}><strong className="clamp-2">{m.away}</strong><span>{away ? Math.round(away.elo) : "—"} Elo</span></div>
@@ -279,22 +281,22 @@ export default function MatchesPage() {
                       </NextLink>
                       <div className="match-row__info">
                         {canAnalyze && learned?.main ? (
-                          <div className="pick-chip"><small>Tahmin</small><b className="truncate">{learned.main.market}</b><strong>%{Math.round((learned.main.p || 0) * 100)}</strong></div>
+                          <div className="pick-chip"><small>{t("matches.pick")}</small><b className="truncate">{market(learned.main.market, m)}</b><strong>{fmt.percent0(learned.main.p || 0)}</strong></div>
                         ) : null}
-                        {canAnalyze && viewable && <p className="match-row__alt">Zor alternatif: <b>{learned?.risk?.market || "—"}</b></p>}
+                        {canAnalyze && viewable && <p className="match-row__alt">{t("matches.riskAlt")} <b>{learned?.risk?.market ? market(learned.risk.market, m) : "—"}</b></p>}
                         {canAnalyze && !viewable && (
                           <div className="locked-pick">
-                            <span><Icon name="lock" /> Tahmin kilitli</span>
-                            {ms.canUnlock(m) ? <button type="button" className="btn btn--secondary btn--sm" disabled={unlocking === String(m.id)} onClick={(e) => unlockRow(e, m)}>{unlocking === String(m.id) ? <><span className="spinner" /> Açılıyor…</> : <><Icon name="key" /> Analizi aç</>}</button> : <NextLink href="/premium" className="link-quiet">Premium ile aç <Icon name="arrowRight" /></NextLink>}
+                            <span><Icon name="lock" /> {t("matches.pickLocked")}</span>
+                            {ms.canUnlock(m) ? <button type="button" className="btn btn--secondary btn--sm" disabled={unlocking === String(m.id)} onClick={(e) => unlockRow(e, m)}>{unlocking === String(m.id) ? <><span className="spinner" /> {t("matches.unlocking")}</> : <><Icon name="key" /> {t("matches.unlock")}</>}</button> : <NextLink href="/premium" className="link-quiet">{t("matches.premiumUnlock")} <Icon name="arrowRight" /></NextLink>}
                           </div>
                         )}
-                        {needsScore && !saved && !canAnalyze && <p className="text-amber xs">Puan bulunamadı: {[!home && m.home, !away && m.away].filter(Boolean).join(", ")}</p>}
-                        {needsScore && saved && <p className="subtle xs">Skor maç veritabanından eşitlendi; Elo sonraki tarihler için güncellendi.</p>}
+                        {needsScore && !saved && !canAnalyze && <p className="text-amber xs">{t("matches.noRating", { teams: [!home && m.home, !away && m.away].filter(Boolean).join(", ") })}</p>}
+                        {needsScore && saved && <p className="subtle xs">{t("matches.syncedNote")}</p>}
                         <div className="match-row__links">
                           <span className={`badge ${badge[0]}`}>{badge[1]}</span>
-                          {m.url && <a href={m.url} target="_blank" rel="noreferrer" className="link-quiet">Kaynak <Icon name="arrowUpRight" /></a>}
-                          <NextLink href={href} className="link-quiet">Analiz <Icon name="arrowRight" /></NextLink>
-                          {m.kind === "custom" && canEditFixtures && <button type="button" className="btn btn--danger btn--sm" onClick={(e) => removeFixture(e, m.id)}><Icon name="trash" /> Sil</button>}
+                          {m.url && <a href={m.url} target="_blank" rel="noreferrer" className="link-quiet">{t("matches.source")} <Icon name="arrowUpRight" /></a>}
+                          <NextLink href={href} className="link-quiet">{t("matches.analysis")} <Icon name="arrowRight" /></NextLink>
+                          {m.kind === "custom" && canEditFixtures && <button type="button" className="btn btn--danger btn--sm" onClick={(e) => removeFixture(e, m.id)}><Icon name="trash" /> {t("common.delete")}</button>}
                         </div>
                       </div>
                     </article>
@@ -306,8 +308,8 @@ export default function MatchesPage() {
         </div>
       ) : (
         <div className="card">
-          <EmptyState icon="calendar" title="Bu tarihte kayıtlı maç yok" actions={<><button type="button" className="btn btn--sm" onClick={() => shift(1)}>Sonraki gün <Icon name="chevronRight" /></button>{canEditFixtures && <button type="button" className="btn btn--primary btn--sm" onClick={openDialog}><Icon name="plus" /> Fikstür ekle</button>}</>}>
-            {canEditFixtures ? "Fikstür ekleyebilir veya başka bir gün seçebilirsin." : "Başka bir gün seçebilirsin."}
+          <EmptyState icon="calendar" title={t("matches.empty")} actions={<><button type="button" className="btn btn--sm" onClick={() => shift(1)}>{t("matches.nextDay")} <Icon name="chevronRight" /></button>{canEditFixtures && <button type="button" className="btn btn--primary btn--sm" onClick={openDialog}><Icon name="plus" /> {t("matches.addFixture")}</button>}</>}>
+            {canEditFixtures ? t("matches.emptyAdmin") : t("matches.emptyUser")}
           </EmptyState>
         </div>
       )}

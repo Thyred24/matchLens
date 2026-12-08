@@ -1,5 +1,9 @@
-// Presentational building blocks shared by every MatchLens screen (no client state here).
+"use client";
+
+// Presentational building blocks shared by every MatchLens screen. Text comes from the i18n catalog.
+import { Children } from "react";
 import { Icon } from "./icons";
+import { useI18n } from "@/components/i18n";
 import { CountUp } from "@/components/landing/motion";
 
 export { Icon };
@@ -77,12 +81,14 @@ export function Stat({ label, value, hint, tone, icon, className = "", style }) 
 
 const alertIcons = { info: "info", success: "checkCircle", warning: "alert", danger: "alert", neutral: "info" };
 export function Alert({ tone = "info", title, children, role }) {
+  // Server messages arrive in Turkish; plain-text children are shown in the active language.
+  const { message } = useI18n();
   return (
     <div className={`alert alert--${tone}`} role={role || (tone === "danger" ? "alert" : "status")}>
       <Icon name={alertIcons[tone] || "info"} />
       <div>
-        {title && <strong>{title} </strong>}
-        {children}
+        {title && <strong>{typeof title === "string" ? message(title) : title} </strong>}
+        {Children.map(children, (c) => (typeof c === "string" ? message(c) : c))}
       </div>
     </div>
   );
@@ -98,10 +104,11 @@ export function Skeleton({ lines = 3, block = false }) {
   );
 }
 
-export function LoadingPage({ label = "Yükleniyor…" }) {
+export function LoadingPage({ label }) {
+  const { t } = useI18n();
   return (
     <div className="container page-loading" aria-busy="true" aria-live="polite">
-      <span className="sr-only">{label}</span>
+      <span className="sr-only">{label || t("common.loading")}</span>
       <div className="skeleton skeleton--title" style={{ width: 260, height: 30 }} />
       <div className="grid-4">{[0, 1, 2, 3].map((i) => <div key={i} className="skeleton" style={{ height: 96, borderRadius: 18 }} />)}</div>
       <div className="skeleton skeleton--block" style={{ height: 320 }} />
@@ -121,8 +128,9 @@ export function SelectField({ label, value, onChange, children, id, className = 
 }
 
 export function FormDots({ results, size }) {
-  const label = { W: "G", D: "B", L: "M" };
-  const title = { W: "Galibiyet", D: "Beraberlik", L: "Mağlubiyet" };
+  const { t } = useI18n();
+  const label = { W: t("common.formW"), D: t("common.formD"), L: t("common.formL") };
+  const title = { W: t("common.win"), D: t("common.draw"), L: t("common.loss") };
   return (
     <span className="form-strip">
       {results.map((r, i) => (
@@ -137,18 +145,20 @@ export function ProbBar({ value, tone }) {
   return <div className={`bar ${tone ? `bar--${tone}` : ""}`} role="presentation"><span style={{ "--value": `${pct}%` }} /></div>;
 }
 
-export function Forbidden({ title = "Bu alana erişim yetkiniz yok", children }) {
+export function Forbidden({ title, children }) {
+  const { t } = useI18n();
   return (
     <div className="forbidden card card--pad-lg reveal">
-      <EmptyState icon="lock" title={title} actions={<a className="btn btn--primary" href="/dashboard"><Icon name="arrowLeft" /> Dashboard'a dön</a>}>
-        {children || "Yönetim paneli yalnızca yönetici rolüne sahip hesaplara açıktır. Erişim gerekiyorsa sistem yöneticinizle iletişime geçin."}
+      <EmptyState icon="lock" title={title || t("ui.forbiddenTitle")} actions={<a className="btn btn--primary" href="/dashboard"><Icon name="arrowLeft" /> {t("ui.backToDashboard")}</a>}>
+        {children || t("ui.forbiddenText")}
       </EmptyState>
     </div>
   );
 }
 
 /** Numbered pager for client-side lists. `page` is 1-based. */
-export function TablePager({ page, pageSize, total, onPage, label = "kayıt" }) {
+export function TablePager({ page, pageSize, total, onPage, label }) {
+  const { t } = useI18n();
   const pages = Math.max(1, Math.ceil((total || 0) / pageSize));
   if (total <= pageSize) return null;
   const start = (page - 1) * pageSize + 1, end = Math.min(total, page * pageSize);
@@ -158,14 +168,14 @@ export function TablePager({ page, pageSize, total, onPage, label = "kayıt" }) 
   nums.forEach((p, i) => { if (i && p - nums[i - 1] > 1) items.push(`gap-${p}`); items.push(p); });
   const go = (p) => { onPage(Math.min(pages, Math.max(1, p))); };
   return (
-    <nav className="tpager" aria-label="Sayfalar">
-      <span className="tpager__info">{start}–{end} / {total} {label}</span>
+    <nav className="tpager" aria-label={t("common.pages")}>
+      <span className="tpager__info">{t("ui.pagerInfo", { start, end, total, label: label || t("common.records") })}</span>
       <div className="tpager__pages">
-        <button type="button" className="tpager__btn" disabled={page <= 1} onClick={() => go(page - 1)} aria-label="Önceki sayfa"><Icon name="chevronLeft" /></button>
+        <button type="button" className="tpager__btn" disabled={page <= 1} onClick={() => go(page - 1)} aria-label={t("common.prevPage")}><Icon name="chevronLeft" /></button>
         {items.map((p) => typeof p === "string" ? <span key={p} className="tpager__gap">…</span> : (
           <button key={p} type="button" className="tpager__btn" aria-current={p === page ? "page" : undefined} onClick={() => go(p)}>{p}</button>
         ))}
-        <button type="button" className="tpager__btn" disabled={page >= pages} onClick={() => go(page + 1)} aria-label="Sonraki sayfa"><Icon name="chevronRight" /></button>
+        <button type="button" className="tpager__btn" disabled={page >= pages} onClick={() => go(page + 1)} aria-label={t("common.nextPage")}><Icon name="chevronRight" /></button>
       </div>
     </nav>
   );

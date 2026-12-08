@@ -1,8 +1,9 @@
 import { AdminAudit } from "@/components/admin/audit";
 import { Forbidden } from "@/components/ui";
 import { requireAdminOrNull } from "@/lib/server/auth/session";
+import { pageTitle } from "@/lib/i18n/server";
 
-export const metadata = { title: "Denetim kaydı" };
+export const generateMetadata = () => pageTitle("meta.adminAudit");
 
 export default async function AdminAuditPage() {
   // Role is checked again here (not only in the layout) so the page never renders for non-admins.
