@@ -1,7 +1,7 @@
 "use client";
 
-import { usePathname } from "next/navigation";
 import { StoreProvider } from "@/components/store";
+import { useAppPath } from "@/components/i18n";
 import { AppShell } from "@/components/app-shell";
 import { MembershipProvider } from "@/components/membership";
 
@@ -10,7 +10,7 @@ import { MembershipProvider } from "@/components/membership";
 const PUBLIC_PATHS = new Set(["/", "/login", "/register", "/forgot-password", "/reset-password"]);
 
 export function AppFrame({ user, children }) {
-  const pathname = usePathname() || "/";
+  const pathname = useAppPath();
   if (PUBLIC_PATHS.has(pathname) || !user) return children;
   return (
     <StoreProvider>

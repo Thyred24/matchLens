@@ -12,6 +12,7 @@ import {
   localDate,
   matchTime,
   ratingFor,
+  teamKey,
   ratingsBefore,
 } from "@/lib/football";
 import { useFootballStore } from "@/components/store";
@@ -122,6 +123,9 @@ export default function MatchesPage() {
   };
   const [date, setDate] = useState(localDate()),
     [competition, setCompetition] = useState("all"),
+    [scope, setScope] = useState("all"),
+    [sortBy, setSortBy] = useState("time"),
+    [expanded, setExpanded] = useState(() => new Set()),
     [dialog, setDialog] = useState(false),
     [form, setForm] = useState({ date: localDate(), competition: competitionNames[0] || "", home: "", away: "", time: "20:00", stage: "" });
   useEffect(() => {
@@ -129,8 +133,14 @@ export default function MatchesPage() {
     if (value && competitionNames.includes(value)) setCompetition(value);
   }, []);
   const all = useMemo(() => getAllMatches(fixtures, results), [fixtures, results]);
+  // Quick filters: Turkish clubs (by the team's Elo country) and the user's favourite / followed teams.
+  const followKeys = new Set([ms.favoriteTeam, ...(ms.followTeams || [])].filter(Boolean).map(teamKey));
+  const scopeMap = ratingsBefore(date, results);
+  const isTurkish = (m) => [m.home, m.away].some((name) => ratingFor(name, scopeMap)?.country === "Türkiye");
+  const isFollowed = (m) => followKeys.has(teamKey(m.home)) || followKeys.has(teamKey(m.away));
+  const inScope = (m) => scope === "turkish" ? isTurkish(m) : scope === "followed" ? isFollowed(m) : true;
   const visible = all
-    .filter((m) => isoDate(m) === date && (competition === "all" || m.competition === competition) && ms.canSeeCompetition(m.competition))
+    .filter((m) => isoDate(m) === date && (competition === "all" || m.competition === competition) && ms.canSeeCompetition(m.competition) && inScope(m))
     .sort((a, b) => String(matchTime(a) || "").localeCompare(String(matchTime(b) || "")) || String(a.competition || "").localeCompare(String(b.competition || ""), "tr"));
   const rmap = ratingsBefore(date, results),
     resultMap = new Map(results.map((r) => [String(r.matchId), r]));
@@ -174,7 +184,12 @@ export default function MatchesPage() {
   const compCounts = new Map();
   for (const m of dayAll) compCounts.set(m.competition, (compCounts.get(m.competition) || 0) + 1);
   const hiddenCount = dayAll.filter((m) => !ms.canSeeCompetition(m.competition)).length;
+  const dayVisible = dayAll.filter((m) => ms.canSeeCompetition(m.competition));
+  const turkishCount = dayVisible.filter(isTurkish).length;
+  const followedCount = dayVisible.filter(isFollowed).length;
+  const GROUP_PREVIEW = 6;
   const finishedCount = visible.filter((m) => resultMap.has(String(m.id)) || hasScore(m)).length;
+  const awaitingCount = visible.filter((m) => eligible(m) && !resultMap.has(String(m.id)) && !hasScore(m) && kickoffPassed(m)).length;
   const groups = [];
   for (const m of visible) {
     const key = m.competition || t("matches.other");
@@ -182,6 +197,16 @@ export default function MatchesPage() {
     if (!g) { g = { name: key, rows: [] }; groups.push(g); }
     g.rows.push(m);
   }
+  // Sorting by "highest probability" uses the same Lens Form v1.0 main pick that the rows show.
+  const probCache = new Map();
+  const pickProb = (m) => {
+    const id = String(m.id);
+    if (!probCache.has(id)) {
+      const h = ratingFor(m.home, rmap), a = ratingFor(m.away, rmap);
+      probCache.set(id, h && a && ms.canView(m) && eligible(m) ? Number(forecastNewSystem(m, results, h.elo, a.elo)?.main?.p || 0) : 0);
+    }
+    return probCache.get(id);
+  };
   let rowIndex = -1;
 
   return (
@@ -192,14 +217,17 @@ export default function MatchesPage() {
         accent={t("matches.accent")}
         description={t("matches.description")}
         actions={canEditFixtures ? <button type="button" className="btn btn--primary" disabled={!hydrated} onClick={openDialog}><Icon name="plus" /> {t("matches.addFixture")}</button> : !ms.isPremium ? <span className="badge badge--warning badge--dot">{t("matches.freeQuota", { remaining: ms.remaining ?? ms.dailyLimit, limit: ms.dailyLimit })}</span> : null}
-        loading={!hydrated}
-        stats={hydrated ? [
-          { label: t("matches.statMatches"), value: visible.length, icon: "calendar", hint: fmt.date(date) },
-          { label: t("matches.statReady"), value: ready, icon: "checkCircle", tone: "brand", hint: t("matches.statReadyHint") },
-          { label: t("matches.statFinished"), value: finishedCount, icon: "target", tone: "green", hint: t("matches.statFinishedHint") },
-          { label: t("matches.statMissing"), value: pending.length - ready, icon: "alert", tone: pending.length - ready ? "amber" : undefined, hint: t("matches.statMissingHint") },
-        ] : null}
-      />
+      >
+        {hydrated && (
+          <p className="page-summary">
+            <span><strong>{fmt.number(visible.length)}</strong> {t(visible.length === 1 ? "matches.sumMatchOne" : "matches.sumMatchMany")}</span>
+            {visible.length > 0 && <span>{ready === pending.length && ready > 0 ? t("matches.sumAllReady") : <><strong>{fmt.number(ready)}</strong> {t("matches.sumReady")}</>}</span>}
+            {awaitingCount > 0 && <span className="page-summary__warn"><strong>{fmt.number(awaitingCount)}</strong> {t("matches.sumAwaiting")}</span>}
+            {finishedCount > 0 && <span><strong>{fmt.number(finishedCount)}</strong> {t("matches.sumFinished")}</span>}
+            {canEditFixtures && pending.length - ready > 0 && <span className="page-summary__warn"><strong>{fmt.number(pending.length - ready)}</strong> {t("matches.sumMissing")}</span>}
+          </p>
+        )}
+      </PageHead>
 
       <div className="stack stack-sm reveal" style={{ "--i": 2 }}>
         <div className="day-strip">
@@ -222,13 +250,27 @@ export default function MatchesPage() {
             <button type="button" className="btn btn--ghost btn--sm" onClick={() => setDate(localDate())} disabled={isToday}>{t("common.today")}</button>
           </div>
         </div>
+        <div className="chip-bar">
         <div className="chip-row" role="group" aria-label={t("matches.compFilter")}>
           <button type="button" className="chip" aria-pressed={competition === "all"} onClick={() => setCompetition("all")}>{ms.isPremium ? t("matches.allComps") : t("matches.accessible")} <em>{dayAll.length - hiddenCount}</em></button>
-          {competitionNames.map((x) => ms.canSeeCompetition(x) ? (
+          {competitionNames.filter((x) => compCounts.get(x) || competition === x).map((x) => ms.canSeeCompetition(x) ? (
             <button key={x} type="button" className="chip" aria-pressed={competition === x} onClick={() => setCompetition(competition === x ? "all" : x)} disabled={!compCounts.get(x) && competition !== x}>{x} <em>{compCounts.get(x) || 0}</em></button>
           ) : (
             <NextLink key={x} href="/premium" className="chip chip--locked" title={t("matches.premiumOnly")}><Icon name="lock" />{x} <em>{compCounts.get(x) || 0}</em></NextLink>
           ))}
+          <span className="chip-row__sep" aria-hidden="true" />
+          <button type="button" className="chip" aria-pressed={scope === "turkish"} onClick={() => setScope(scope === "turkish" ? "all" : "turkish")}>{t("matches.scopeTurkish")} <em>{turkishCount}</em></button>
+          <button type="button" className="chip" aria-pressed={scope === "followed"} onClick={() => setScope(scope === "followed" ? "all" : "followed")} disabled={!followKeys.size && scope !== "followed"} title={!followKeys.size ? t("matches.scopeFollowedNone") : undefined}>{t("matches.scopeFollowed")} <em>{followedCount}</em></button>
+
+        </div>
+        <label className="chip-row__sort"><span>{t("matches.sortLabel")}</span>
+            <span className="select-wrap select-wrap--sm">
+              <select className="select" value={sortBy} onChange={(e) => setSortBy(e.target.value)}>
+                <option value="time">{t("matches.sortTime")}</option>
+                <option value="prob">{t("matches.sortProb")}</option>
+              </select>
+            </span>
+          </label>
         </div>
       </div>
 
@@ -237,14 +279,14 @@ export default function MatchesPage() {
       {saveMessage && <Alert tone={/kaydedildi|saklandı/i.test(saveMessage) ? "success" : "warning"}>{saveMessage}</Alert>}
 
       {!hydrated ? (
-        <div className="match-list" aria-busy="true">{[0, 1, 2].map((i) => <div key={i} className="skeleton" style={{ height: 104, borderRadius: 22 }} />)}</div>
+        <div className="match-list" aria-busy="true">{[0, 1, 2].map((i) => <div key={i} className="skeleton" style={{ height: 104, borderRadius: "var(--r-lg)" }} />)}</div>
       ) : visible.length ? (
         <div className="stack stack-lg">
           {groups.map((group) => (
             <section key={group.name} className="comp-group" aria-label={group.name}>
               <div className="comp-group__head"><span className="comp-group__dot" aria-hidden="true" /><h2>{group.name}</h2><span>{t("matches.matchesN", { n: group.rows.length })}</span></div>
               <div className="match-list">
-                {group.rows.map((m) => {
+                {(sortBy === "prob" ? [...group.rows].sort((a, b) => pickProb(b) - pickProb(a)) : group.rows).filter((_, i) => expanded.has(group.name) || i < GROUP_PREVIEW).map((m) => {
                   rowIndex += 1;
                   const saved = resultMap.get(String(m.id)),
                     home = ratingFor(m.home, rmap),
@@ -303,6 +345,11 @@ export default function MatchesPage() {
                   );
                 })}
               </div>
+              {group.rows.length > GROUP_PREVIEW && (
+                <button type="button" className="btn btn--ghost btn--sm comp-group__more" aria-expanded={expanded.has(group.name)} onClick={() => setExpanded((prev) => { const next = new Set(prev); next.has(group.name) ? next.delete(group.name) : next.add(group.name); return next; })}>
+                  {expanded.has(group.name) ? t("matches.showLess") : t("matches.showAll", { n: group.rows.length - GROUP_PREVIEW })} <Icon name={expanded.has(group.name) ? "chevronLeft" : "chevronDown"} />
+                </button>
+              )}
             </section>
           ))}
         </div>

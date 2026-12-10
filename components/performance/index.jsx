@@ -65,6 +65,8 @@ function pickCell(L, pick, match) {
 export default function PerformancePage() {
   const { fixtures, forecasts, results, hydrated } = useFootballStore();
   const ms = useMembership();
+  // Technical details (training size, record types, model comparison notes) are for administrators only.
+  const isAdmin = Boolean(ms.membership?.isAdmin);
   const L = useI18n();
   const { t, fmt } = L;
   const [market, setMarket] = useState("all");
@@ -147,20 +149,20 @@ export default function PerformancePage() {
   return (
     <div className="stack stack-lg">
       <PageHead
-        eyebrow={t("performance.eyebrow")}
         title={t("performance.title")}
         accent={t("performance.accent")}
         description={t("performance.description")}
         loading={!comparison}
         stats={learned ? [
-          { label: t("performance.statEvaluated"), value: comparison.evaluationMatches, icon: "layers", hint: t("performance.statTraining", { n: comparison.trainingMatches }) },
+          { label: t("performance.statEvaluated"), value: comparison.evaluationMatches, icon: "layers", hint: isAdmin ? t("performance.statTraining", { n: comparison.trainingMatches }) : t("performance.statEvaluatedHint") },
           { label: t("performance.statMain"), value: (learned.main.accuracy || 0) * 100, decimals: 1, ...(L.locale === "tr" ? { prefix: "%" } : { suffix: "%" }), icon: "target", tone: "brand", hint: t("performance.statHits", { hits: learned.main.hits, n: learned.main.matches }) },
-          { label: t("performance.statBrier"), value: learned.brier, decimals: 3, icon: "activity", hint: t("performance.lowerBetter") },
-          { label: t("performance.statPeriod"), text: period, icon: "calendar", hint: t("performance.logLoss", { v: fmt.decimal(learned.logLoss, 3) }) },
+          { label: t("performance.statBrier"), value: learned.brier, decimals: 3, icon: "activity", hint: isAdmin ? `${t("performance.lowerBetter")} · ${t("performance.logLoss", { v: fmt.decimal(learned.logLoss, 3) })}` : t("performance.lowerBetter") },
         ] : comparison ? [{ label: t("performance.statEvaluated"), text: "—", icon: "layers" }] : null}
-      />
+      >
+        {learned && period && <p className="page-summary page-summary--quiet">{t("performance.periodLine", { period })}</p>}
+      </PageHead>
 
-      <Alert tone="neutral">{t("performance.ended")}</Alert>
+      {isAdmin && <Alert tone="neutral">{t("performance.ended")}</Alert>}
 
       {ms.isPremium ? <div className="toolbar reveal" style={{ "--i": 1 }}>
         <div className="field"><label htmlFor="perf-from">{t("performance.fromDate")}</label><input id="perf-from" className="input" type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></div>
@@ -190,14 +192,14 @@ export default function PerformancePage() {
       </div> : null}
 
       {!comparison ? (
-        <div className="grid-3">{[0, 1, 2].map((i) => <div key={i} className="skeleton" style={{ height: 240, borderRadius: 22 }} />)}</div>
+        <div className="grid-3">{[0, 1, 2].map((i) => <div key={i} className="skeleton" style={{ height: 240, borderRadius: "var(--r-lg)" }} />)}</div>
       ) : comparison.unavailable ? (
         <Alert tone="warning">{comparison.unavailable}</Alert>
       ) : (
         <>
           <section className="card reveal" style={{ "--i": 2 }} aria-labelledby="perf-model-title">
             <div style={{ padding: "22px 24px 0" }}>
-              <SectionHead eyebrow={t("performance.modelEyebrow")} title={t("performance.modelTitle")} id="perf-model-title" description={t("performance.modelDesc", { training: comparison.trainingMatches, evaluated: comparison.evaluationMatches })} action={<span className="badge badge--success badge--dot">{t("performance.activeModel")}</span>} />
+              <SectionHead eyebrow={t("performance.modelEyebrow")} title={t("performance.modelTitle")} id="perf-model-title" description={isAdmin ? t("performance.modelDesc", { training: comparison.trainingMatches, evaluated: comparison.evaluationMatches }) : t("performance.modelDescUser", { evaluated: comparison.evaluationMatches })} action={<span className="badge badge--success badge--dot">{t("performance.activeModel")}</span>} />
             </div>
             <div className="perf-hero">
               <div className="perf-gauge">
@@ -221,7 +223,7 @@ export default function PerformancePage() {
             </div>
           </section>
 
-          <section className="card card--pad-lg reveal" style={{ "--i": 3 }} aria-labelledby="perf-split-title">
+          {isAdmin && <section className="card card--pad-lg reveal" style={{ "--i": 3 }} aria-labelledby="perf-split-title">
             <SectionHead eyebrow={t("performance.typeEyebrow")} title={t("performance.typeTitle")} id="perf-split-title" description={t("performance.typeDesc", { period })} />
             <div className="split-cards">
               {[[t("performance.prematchSaved"), prematch, "info"], [t("performance.backtest"), backtest, "warning"]].map(([title, x, tone]) => (
@@ -234,7 +236,7 @@ export default function PerformancePage() {
                 </div>
               ))}
             </div>
-          </section>
+          </section>}
 
           {ms.isPremium && marketSummary && <Alert tone="info">{t("performance.marketSummary", { market: L.market(market), hits: marketSummary.hits, rated: marketSummary.rated, rate: marketSummary.rate != null ? ` · ${fmt.percent(marketSummary.rate)}` : "" })}</Alert>}
 
@@ -245,7 +247,7 @@ export default function PerformancePage() {
               {recentHits.length > 0 && <div className="metric-tiles" style={{ marginTop: 18 }}>
                 <div className="metric-tile"><small>{t("performance.rangeHits")}</small><strong>{recentHits.filter((x) => x.hit === true).length} / {recentHits.filter((x) => x.hit != null).length}</strong></div>
                 <div className="metric-tile"><small>{t("performance.statBrier")}</small><strong>{learned?.brier != null ? fmt.decimal(learned.brier, 3) : "—"}</strong><span>{t("performance.lowerBetter")}</span></div>
-                <div className="metric-tile"><small>Log-loss</small><strong>{learned?.logLoss != null ? fmt.decimal(learned.logLoss, 3) : "—"}</strong><span>{t("performance.lowerBetter")}</span></div>
+                {isAdmin && <div className="metric-tile"><small>Log-loss</small><strong>{learned?.logLoss != null ? fmt.decimal(learned.logLoss, 3) : "—"}</strong><span>{t("performance.lowerBetter")}</span></div>}
               </div>}
             </section>
             <section className="card card--pad-lg reveal" style={{ "--i": 4 }} aria-labelledby="perf-league-title">
@@ -270,9 +272,9 @@ export default function PerformancePage() {
         <div className="card-head" style={{ alignItems: "center" }}>
           <div className="tabs" role="tablist" aria-label={t("performance.recordView")}>
             <button type="button" role="tab" aria-selected={tab === "evaluation"} onClick={() => setTab("evaluation")}>{t("performance.evaluated")} <span className="count">{comparisonRows.length}</span></button>
-            <button type="button" role="tab" aria-selected={tab === "records"} onClick={() => setTab("records")}>{t("performance.records")} <span className="count">{hydrated ? records.length : "—"}</span></button>
+            {isAdmin && <button type="button" role="tab" aria-selected={tab === "records"} onClick={() => setTab("records")}>{t("performance.records")} <span className="count">{hydrated ? records.length : "—"}</span></button>}
           </div>
-          {tab === "records" && hydrated && <span className="subtle xs">{t("performance.splitCounts", { pre: preMatchCount, back: records.length - preMatchCount })}</span>}
+          {isAdmin && tab === "records" && hydrated && <span className="subtle xs">{t("performance.splitCounts", { pre: preMatchCount, back: records.length - preMatchCount })}</span>}
         </div>
 
         {tab === "evaluation" ? (

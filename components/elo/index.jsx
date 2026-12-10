@@ -95,15 +95,18 @@ export default function EloPage() {
         <div className="podium" aria-label={t("elo.topThree")}>
           {topThree.map((team, index) => (
             <div key={team.team} className={`card podium__item podium__item--${index + 1} reveal`} style={{ "--i": index + 2 }}>
-              <span className={`rank-badge rank-badge--${index + 1} podium__crown`}>{index + 1}</span>
-              <TeamCrest name={team.team} size={index === 0 ? 76 : 60} appearance={index === 0 ? "hero" : "tile"} />
-              <div className="grow">
-                <div className="podium__name truncate">{team.team}</div>
+              <span className={`rank-badge rank-badge--${index + 1} podium__crown`} aria-label={t("elo.rankN", { n: index + 1 })}>{index + 1}</span>
+              <TeamCrest name={team.team} size={index === 0 ? 72 : 56} appearance="tile" />
+              <div className="podium__text">
+                <div className="podium__name truncate" title={team.team}>{team.team}</div>
                 <div className="podium__country">{status(team.country)} · {t("elo.matchesN", { n: team.matches })}</div>
               </div>
-              <div className="podium__elo"><CountUp value={Math.round(team.elo)} duration={1300} delay={index * 120} /></div>
-              <Movement change={team.rankChange} previousRank={team.previousRank} />
-              <span className="podium__base" aria-hidden="true" />
+              <div className="podium__score">
+                <span className="podium__elo"><CountUp value={Math.round(team.elo)} duration={1300} delay={index * 120} /></span>
+                <span className="podium__unit">{t("elo.eloPoints")}</span>
+              </div>
+              {/* Rank movement only when it says something; "same rank" is left out to keep the cards calm. */}
+              {team.previousRank == null || team.rankChange ? <Movement change={team.rankChange} previousRank={team.previousRank} /> : null}
             </div>
           ))}
         </div>

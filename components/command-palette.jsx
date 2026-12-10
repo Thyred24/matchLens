@@ -9,10 +9,12 @@ import { useFootballStore } from "@/components/store";
 import { TeamCrest } from "@/components/team-crest";
 import { useI18n } from "@/components/i18n";
 import { Icon } from "@/components/ui/icons";
+import { usePlatformKeys } from "@/components/shortcut-key";
 
 const fold = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLocaleLowerCase("tr").replace(/ı/g, "i");
 
 export function CommandPalette({ pages, onClose }) {
+  const keys = usePlatformKeys();
   const router = useRouter();
   const { fixtures, results } = useFootballStore();
   const { t, fmt, status } = useI18n();
@@ -94,7 +96,7 @@ export function CommandPalette({ pages, onClose }) {
             </div>
           ))}
         </div>
-        <div className="cmdk__foot"><span><kbd>↑</kbd><kbd>↓</kbd> {t("misc.navigate")}</span><span><kbd>Enter</kbd> {t("misc.open")}</span><span><kbd>Ctrl</kbd><kbd>K</kbd> {t("misc.toggle")}</span></div>
+        <div className="cmdk__foot"><span><kbd>↑</kbd><kbd>↓</kbd> {t("misc.navigate")}</span><span><kbd>Enter</kbd> {t("misc.open")}</span>{keys && !keys.touchOnly && <span><kbd>{keys.mod}</kbd><kbd>K</kbd> {t("misc.toggle")}</span>}</div>
       </div>
     </div>
   );

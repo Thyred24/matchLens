@@ -100,7 +100,7 @@ export function PicksPanel({ match, forecast }) {
         <NextLink href="/predictions" className="btn btn--sm">{t("picks.myPredictions")} <Icon name="arrowRight" /></NextLink>
       </div>
 
-      {state.loading ? <div className="skeleton" style={{ height: 160, borderRadius: 18 }} /> : (
+      {state.loading ? <div className="skeleton" style={{ height: 160, borderRadius: "var(--r-lg)" }} /> : (
         <>
           {!open && <div className="closed-note"><Icon name="lock" /> {state.window?.reason ? message(state.window.reason) : t("picks.closed")}</div>}
           {error && <p className="text-red small" role="alert" style={{ marginBottom: 12 }}>{error}</p>}

@@ -59,17 +59,17 @@ function DashboardSkeleton() {
   return (
     <div className="stack stack-lg" aria-busy="true">
       <span className="sr-only">{t("dashboard.loading")}</span>
-      <div className="skeleton" style={{ height: 120, borderRadius: 22 }} />
-      <div className="skeleton" style={{ height: 96, borderRadius: 22 }} />
+      <div className="skeleton" style={{ height: 120, borderRadius: "var(--r-lg)" }} />
+      <div className="skeleton" style={{ height: 96, borderRadius: "var(--r-lg)" }} />
       <div className="dash-grid">
-        <div className="skeleton" style={{ height: 620, borderRadius: 28 }} />
-        <div className="stack"><div className="skeleton" style={{ height: 300, borderRadius: 28 }} /><div className="skeleton" style={{ height: 300, borderRadius: 28 }} /></div>
+        <div className="skeleton" style={{ height: 620, borderRadius: "var(--r-lg)" }} />
+        <div className="stack"><div className="skeleton" style={{ height: 300, borderRadius: "var(--r-lg)" }} /><div className="skeleton" style={{ height: 300, borderRadius: "var(--r-lg)" }} /></div>
       </div>
     </div>
   );
 }
 
-export default function DashboardPage() {
+export default function DashboardPage({ accuracy = null }) {
   const { fixtures, results, forecasts, hydrated } = useFootballStore();
   const { t, fmt, market, status } = useI18n();
   const today = localDate();
@@ -162,9 +162,12 @@ export default function DashboardPage() {
   const followed = useMemo(() => (ms.isPremium ? allUpcoming.filter((m) => followLeagues.includes(m.competition) || followTeams.some((t) => teamKey(t) === teamKey(m.home) || teamKey(t) === teamKey(m.away))).slice(0, 6) : []), [allUpcoming, ms.isPremium, followTeams.join("|"), followLeagues.join("|")]);
 
   const todayCount = useMemo(() => matches.filter((m) => isoDate(m) === today).length, [matches, today]);
-  const weekEnd = useMemo(() => { const d = new Date(`${today}T12:00:00`); d.setDate(d.getDate() + 6); return localDate(d); }, [today]);
-  const weekCount = upcoming.filter((m) => isoDate(m) <= weekEnd).length;
-  const scoredSinceBaseline = results.filter((r) => hasScore(r) && r.date >= data.asOf).length;
+  // Next match of the user's favourite or followed teams (shown in the summary strip).
+  const nextFollowed = useMemo(() => {
+    const keys = new Set([ms.favoriteTeam, ...(ms.followTeams || [])].filter(Boolean).map(teamKey));
+    if (!keys.size) return null;
+    return allUpcoming.find((m) => keys.has(teamKey(m.home)) || keys.has(teamKey(m.away))) || null;
+  }, [allUpcoming, ms.favoriteTeam, (ms.followTeams || []).join("|")]);
 
   const moveFeatured = (direction) => {
     if (!upcoming.length) return;
@@ -192,9 +195,15 @@ export default function DashboardPage() {
         actions={<><NextLink href="/matches" className="btn"><Icon name="calendar" /> {t("dashboard.calendar")}</NextLink><NextLink href="/performance" className="btn btn--primary">{t("dashboard.modelPerformance")} <Icon name="arrowRight" /></NextLink></>}
         stats={[
           { label: t("dashboard.statToday"), value: todayCount, icon: "calendar", hint: fmt.date(today, { day: "numeric", month: "long" }) },
-          { label: t("dashboard.statWeek"), value: weekCount, icon: "clock", hint: t("dashboard.statWeekHint", { n: upcoming.length }) },
-          { label: t("dashboard.statScored"), value: scoredSinceBaseline, icon: "checkCircle", tone: "brand", hint: t("dashboard.statScoredHint", { date: fmt.date(data.asOf, { day: "numeric", month: "short" }) }) },
-          { label: t("dashboard.statTeams"), value: ranking.length, icon: "users", hint: t("dashboard.statTeamsHint") },
+          nextFollowed
+            ? { label: t("dashboard.statFollow"), text: isoDate(nextFollowed) === today ? matchTime(nextFollowed) || t("common.timeTbc") : fmt.date(isoDate(nextFollowed), { day: "numeric", month: "short" }), icon: "bookmark", hint: `${nextFollowed.home} – ${nextFollowed.away}` }
+            : { label: t("dashboard.statFollow"), text: "—", icon: "bookmark", hint: t("dashboard.statFollowNone") },
+          ms.isPremium
+            ? { label: t("dashboard.statAccess"), text: ms.membership?.trial ? t("dashboard.statTrialDays", { n: ms.membership.daysLeft ?? 0 }) : t("dashboard.statUnlimited"), icon: "key", tone: "brand", hint: ms.membership?.trial ? t("dashboard.statTrialHint") : t("dashboard.statPremiumHint") }
+            : { label: t("dashboard.statAccess"), text: `${ms.remaining ?? ms.dailyLimit} / ${ms.dailyLimit}`, icon: "key", tone: "brand", hint: t("dashboard.statFreeHint") },
+          accuracy?.matches
+            ? { label: t("dashboard.statAccuracy"), text: fmt.percent(accuracy.accuracy), icon: "target", hint: t("dashboard.statAccuracyHint", { hits: fmt.number(accuracy.hits), n: fmt.number(accuracy.matches) }) }
+            : { label: t("dashboard.statAccuracy"), text: "—", icon: "target", hint: t("dashboard.statAccuracyNone") },
         ]}
       />
 

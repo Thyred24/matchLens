@@ -85,3 +85,32 @@ test("English counts use singular and plural nouns", () => {
   assert.equal(translate("tr", "dashboard.matchesN", { n: 3 }), "3 maç");
   assert.equal(translate("en", "nav.trialChip", { days: 1 }), "Premium trial · 1 day");
 });
+
+test("Model names come from one place and carry their version", async () => {
+  const { MODELS, modelLabel } = await import("../lib/model-names.mjs");
+  assert.equal(modelLabel("form", "tr"), `Lens Form v${MODELS.form.version}`);
+  assert.equal(modelLabel("blend", "en"), `Lens Blend v${MODELS.blend.version}`);
+  assert.equal(translate("tr", "admin.modelNew"), `${modelLabel("form", "tr")} (seçili)`);
+  assert.equal(translate("en", "performance.modelEyebrow"), `${modelLabel("form", "en")} performance`);
+  assert.equal(localizeMessage("Yeni sistem için yeterli geçmiş maç bulunamadı.", "tr"), `${modelLabel("form", "tr")} için yeterli geçmiş maç bulunamadı.`);
+  // No leftover "new/old system" wording in either language.
+  for (const key of Object.keys(catalog).flatMap((ns) => Object.keys(catalog[ns]).map((k) => `${ns}.${k}`))) {
+    for (const locale of ["tr", "en"]) {
+      const text = JSON.stringify(translate(locale, key));
+      assert.doesNotMatch(text, /yeni sistem|eski sistem|hibrit|new system|old system|\{m(Classic|Form|Blend)\}/i, `${locale} ${key}`);
+    }
+  }
+});
+
+test("English addresses use the /en prefix, Turkish ones none", async () => {
+  const { localizePath, stripLocalePrefix, hasLocalePrefix } = await import("../lib/i18n/config.mjs");
+  assert.equal(localizePath("/matches", "en"), "/en/matches");
+  assert.equal(localizePath("/", "en"), "/en");
+  assert.equal(localizePath("/en/matches", "tr"), "/matches");
+  assert.equal(localizePath("/en", "tr"), "/");
+  assert.equal(localizePath("/en/analysis", "en"), "/en/analysis");
+  assert.equal(stripLocalePrefix("/en/elo"), "/elo");
+  assert.equal(stripLocalePrefix("/english"), "/english");
+  assert.equal(hasLocalePrefix("/en"), true);
+  assert.equal(hasLocalePrefix("/enterprise"), false);
+});

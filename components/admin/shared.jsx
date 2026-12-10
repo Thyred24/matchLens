@@ -1,10 +1,9 @@
 "use client";
 
 import NextLink from "next/link";
-import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { Icon } from "@/components/ui/icons";
-import { useI18n } from "@/components/i18n";
+import { useAppPath, useI18n } from "@/components/i18n";
 
 // [href, catalog key in the admin namespace, icon]
 export const ADMIN_TABS = [
@@ -19,7 +18,7 @@ export const ADMIN_TABS = [
 ];
 
 export function AdminTabs() {
-  const path = usePathname();
+  const path = useAppPath();
   const { t } = useI18n();
   return (
     <nav className="tabs" aria-label={t("admin.sections")}>

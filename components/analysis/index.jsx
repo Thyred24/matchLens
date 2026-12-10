@@ -2,7 +2,7 @@
 
 import NextLink from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   data,
   evaluateMarket,
@@ -11,6 +11,8 @@ import {
   getAllMatches,
   hasScore,
   isoDate,
+  matchTime,
+  teamKey,
   ratingFor,
   ratingsBefore,
   teamMatches,
@@ -94,6 +96,9 @@ function AnalysisContent() {
     [status, setStatus] = useState("");
   const ms = useMembership();
   const { t, fmt, market } = useI18n();
+  const [tab, setTab] = useState("pick");
+  const [followBusy, setFollowBusy] = useState(false);
+  const tabsRef = useRef(null);
   const matches = useMemo(() => getAllMatches(fixtures, results), [fixtures, results]),
     match = matches.find((m) => String(m.id) === String(id)),
     date = match ? isoDate(match) : "",
@@ -152,7 +157,7 @@ function AnalysisContent() {
     return (
       <div className="stack stack-lg" aria-busy="true">
         <span className="sr-only">{t("analysis.loading")}</span>
-        <div className="skeleton" style={{ height: 300, borderRadius: 22 }} />
+        <div className="skeleton" style={{ height: 300, borderRadius: "var(--r-lg)" }} />
         <div className="grid-2"><div className="skeleton skeleton--block" style={{ height: 320 }} /><div className="skeleton skeleton--block" style={{ height: 320 }} /></div>
       </div>
     );
@@ -185,13 +190,56 @@ function AnalysisContent() {
   const awayRecent = teamMatches(match.away, results, "all", date).slice(-5);
   const pctFmt = (v) => fmt.percent0(v);
 
+  // In-page navigation: one section at a time instead of one very long page.
+  const TABS = [
+    { id: "pick", label: t("analysis.tabPick"), icon: "target" },
+    { id: "scores", label: t("analysis.tabScores"), icon: "grid" },
+    { id: "form", label: t("analysis.tabForm"), icon: "activity" },
+    { id: "mine", label: t("analysis.tabMine"), icon: "bookmark" },
+  ];
+  const openTab = (id, focus = false) => {
+    setTab(id);
+    if (focus && typeof window !== "undefined") {
+      tabsRef.current?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+    }
+  };
+  const onTabKey = (event) => {
+    const index = TABS.findIndex((x) => x.id === tab);
+    const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+    if (!step) return;
+    event.preventDefault();
+    const next = TABS[(index + step + TABS.length) % TABS.length];
+    setTab(next.id);
+    document.getElementById(`an-tab-${next.id}`)?.focus();
+  };
+
+  // "Next match": the next fixture after this one (same order as the match list) that the user can see.
+  const nextMatch = matches
+    .filter((m) => String(m.id) !== String(match.id) && !hasScore(m) && m.status !== "Tamamlandı" && ms.canSeeCompetition(m.competition))
+    .map((m) => ({ m, key: `${isoDate(m)}T${matchTime(m) || "23:59"}` }))
+    .filter((x) => x.key > `${date}T${matchTime(match) || "23:59"}` || (x.key === `${date}T${matchTime(match) || "23:59"}` && String(x.m.id) > String(match.id)))
+    .sort((a, b) => a.key.localeCompare(b.key) || String(a.m.id).localeCompare(String(b.m.id)))[0]?.m || null;
+
+  // Follow: Premium members follow both teams of the fixture; others are sent to the Premium page.
+  const followed = new Set((ms.followTeams || []).map(teamKey));
+  const isFollowing = followed.has(teamKey(match.home)) && followed.has(teamKey(match.away));
+  const toggleFollow = async () => {
+    setFollowBusy(true);
+    const current = ms.followTeams || [];
+    const pair = [match.home, match.away];
+    const next = isFollowing ? current.filter((x) => !pair.some((p) => teamKey(p) === teamKey(x))) : [...current, ...pair.filter((p) => !followed.has(teamKey(p)))];
+    const res = await ms.savePreferences({ followTeams: next });
+    setFollowBusy(false);
+    setStatus(res.ok ? t(isFollowing ? "analysis.unfollowed" : "analysis.followedMatch", { home: match.home, away: match.away }) : t(res.fallback));
+  };
+
   return (
     <div className="stack stack-lg">
       <div className="row row--between row--wrap reveal">
         <NextLink href="/matches" className="btn btn--ghost btn--sm"><Icon name="arrowLeft" /> {t("analysis.backToMatches")}</NextLink>
-        <div className="row row--wrap" style={{ "--gap": "8px" }}>
-          <span className={`badge ${backtest ? "badge--warning" : "badge--info"}`}>{backtest ? t("analysis.backtest") : t("analysis.prematch")}</span>
-          <NextLink href="/performance" className="btn btn--sm"><Icon name="chart" /> {t("analysis.performance")}</NextLink>
+        <div className="row row--wrap" style={{ "--gap": "10px" }}>
+          {backtest && <span className="badge badge--warning">{t("analysis.backtest")}</span>}
+          {nextMatch && <span className="an-next">{t("analysis.nextMatch")} <NextLink href={`/analysis?id=${encodeURIComponent(String(nextMatch.id))}`}>{nextMatch.home} – {nextMatch.away} <Icon name="arrowRight" /></NextLink></span>}
         </div>
       </div>
 
@@ -200,6 +248,14 @@ function AnalysisContent() {
         <div className="an-hero__meta">
           <span className="an-comp"><Icon name="trophy" /> {match.competition || t("analysis.competition")}{match.stage ? ` · ${match.stage}` : ""}</span>
           <span>{fmt.date(date)}{timeLabel}</span>
+          {!finalScore && viewable && (
+            <span className="an-hero__actions">
+              {ms.isPremium
+                ? <button type="button" className="btn btn--sm an-hero__ghost" aria-pressed={isFollowing} disabled={followBusy} onClick={toggleFollow}><Icon name={isFollowing ? "check" : "bookmark"} /> {isFollowing ? t("analysis.following") : t("analysis.follow")}</button>
+                : <NextLink href="/premium" className="btn btn--sm an-hero__ghost" title={t("matches.premiumOnly")}><Icon name="lock" /> {t("analysis.follow")}</NextLink>}
+              {forecast && <button type="button" className="btn btn--sm btn--primary" onClick={() => openTab("mine", true)}><Icon name="edit" /> {t("analysis.savePick")}</button>}
+            </span>
+          )}
         </div>
         <div className="an-hero__teams">
           <div className="an-team">
@@ -228,8 +284,19 @@ function AnalysisContent() {
       ) : !forecast ? (
         <Alert tone="warning" title={t("analysis.noForecastTitle")}>{t("analysis.noForecastText")}</Alert>
       ) : (
-        <div className="an-grid">
-          <div className="stack stack-lg">
+        <>
+          <div className="an-tabs-wrap" ref={tabsRef}>
+            <div className="tabs an-tabs" role="tablist" aria-label={t("analysis.sections")} onKeyDown={onTabKey}>
+              {TABS.map((x) => (
+                <button key={x.id} id={`an-tab-${x.id}`} type="button" role="tab" aria-selected={tab === x.id} aria-controls={`an-panel-${x.id}`} tabIndex={tab === x.id ? 0 : -1} onClick={() => openTab(x.id)}>
+                  <Icon name={x.icon} /> {x.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div id="an-panel-pick" role="tabpanel" aria-labelledby="an-tab-pick" hidden={tab !== "pick"}>
+            <div className="an-grid">
             <section className="card card--pad-lg reveal" style={{ "--i": 2 }} aria-labelledby="pick-title">
               <SectionHead eyebrow={t("analysis.pickEyebrow")} title={t("analysis.pickTitle")} id="pick-title" description={t("analysis.pickDesc")} action={<span className="badge badge--mint badge--dot">{t("analysis.selectedModel")}</span>} />
               <div className="pick-hero">
@@ -260,31 +327,15 @@ function AnalysisContent() {
                   </div>
                 ) : <div className="pick-card pick-card--empty"><span className="eyebrow eyebrow--plain">{t("analysis.riskPick")}</span><p className="muted small" style={{ marginTop: 8 }}>{t("analysis.noRisk")}</p></div>}
               </div>
-            </section>
-
-            <section className="card card--pad-lg reveal" style={{ "--i": 3 }} aria-labelledby="prob-title">
-              <SectionHead eyebrow={t("analysis.gridEyebrow")} title={t("analysis.gridTitle")} id="prob-title" description={t("analysis.gridDesc")} />
-              {ms.isPremium ? <div className="grid-2" style={{ "--gap": "22px", alignItems: "start" }}>
-                <ScoreHeatmap grid={grid} home={match.home} away={match.away} />
-                <div className="stack">
-                  <div className="metric-tiles metric-tiles--goals">
-                    <div className="metric-tile"><small>{t("analysis.expectedGoals")}</small><strong>{fmt.decimal(forecast.lh, 2)}<em>–</em>{fmt.decimal(forecast.la, 2)}</strong><span className="truncate">{match.home} · {match.away}</span></div>
-                    <div className="metric-tile"><small>{t("analysis.likelyScoreShort")}</small><strong>{forecast.exact.x}<em>–</em>{forecast.exact.y}</strong><span>{t("analysis.darkCell")}</span></div>
-                  </div>
-                  <ScoreBars grid={grid} limit={5} />
-                </div>
-              </div> : <PremiumGate title={t("analysis.gridGateTitle")}>{t("analysis.gridGateText")}</PremiumGate>}
-              <div className="inset" style={{ marginTop: 18 }}>
-                <h3 className="h3" style={{ marginBottom: 10 }}>{t("analysis.basisTitle")}</h3>
+              <details className="inset an-basis" open style={{ marginTop: 18 }}>
+                <summary className="h3">{t("analysis.basisTitle")}</summary>
                 <ul className="bullet-list">
                   <li>{t("analysis.basis1", { team: match.home, n: Math.round((forecast.homeElo ?? home.elo) + 60 - (forecast.awayElo ?? away.elo)) })}</li>
                   <li>{t("analysis.basis2")}</li>
                   <li>{t("analysis.basis3", { xg: `${fmt.decimal(forecast.lh, 2)}–${fmt.decimal(forecast.la, 2)}` })}</li>
                 </ul>
-              </div>
+              </details>
             </section>
-          </div>
-
           <section className="card card--pad-lg reveal" style={{ "--i": 3 }} aria-labelledby="cmp-title">
             <SectionHead eyebrow={t("analysis.h2hEyebrow")} title={t("analysis.h2hTitle")} id="cmp-title" description={t("analysis.h2hDesc")} />
             <div className="cmp-head">
@@ -302,15 +353,38 @@ function AnalysisContent() {
             </div>
             <p className="subtle xs" style={{ marginTop: 16 }}>{t("analysis.venueNote")}</p>
           </section>
-        </div>
+            </div>
+          </div>
+
+          <div id="an-panel-scores" role="tabpanel" aria-labelledby="an-tab-scores" hidden={tab !== "scores"}>
+            <section className="card card--pad-lg reveal" style={{ "--i": 3 }} aria-labelledby="prob-title">
+              <SectionHead eyebrow={t("analysis.gridEyebrow")} title={t("analysis.gridTitle")} id="prob-title" description={t("analysis.gridDesc")} />
+              {ms.isPremium ? <div className="grid-2" style={{ "--gap": "22px", alignItems: "start" }}>
+                <ScoreHeatmap grid={grid} home={match.home} away={match.away} />
+                <div className="stack">
+                  <div className="metric-tiles metric-tiles--goals">
+                    <div className="metric-tile"><small>{t("analysis.expectedGoals")}</small><strong>{fmt.decimal(forecast.lh, 2)}<em>–</em>{fmt.decimal(forecast.la, 2)}</strong><span className="truncate">{match.home} · {match.away}</span></div>
+                    <div className="metric-tile"><small>{t("analysis.likelyScoreShort")}</small><strong>{forecast.exact.x}<em>–</em>{forecast.exact.y}</strong><span>{t("analysis.darkCell")}</span></div>
+                  </div>
+                  <ScoreBars grid={grid} limit={5} />
+                </div>
+              </div> : <PremiumGate title={t("analysis.gridGateTitle")}>{t("analysis.gridGateText")}</PremiumGate>}
+            </section>
+          </div>
+
+          <div id="an-panel-form" role="tabpanel" aria-labelledby="an-tab-form" hidden={tab !== "form"}>
+            <div className="grid-2" style={{ "--gap": "18px", alignItems: "start" }}>
+              <TeamCard name={match.home} side="home" rating={home} results={results} date={date} />
+              <TeamCard name={match.away} side="away" rating={away} results={results} date={date} />
+            </div>
+          </div>
+
+          <div id="an-panel-mine" role="tabpanel" aria-labelledby="an-tab-mine" hidden={tab !== "mine"}>
+            <PicksPanel match={match} forecast={forecast} settled={settled} />
+          </div>
+        </>
       )}
 
-      {viewable && <PicksPanel match={match} forecast={forecast} settled={settled} />}
-
-      {viewable && <div className="grid-2" style={{ "--gap": "18px", alignItems: "start" }}>
-        <TeamCard name={match.home} side="home" rating={home} results={results} date={date} />
-        <TeamCard name={match.away} side="away" rating={away} results={results} date={date} />
-      </div>}
       <p className="subtle xs">{t("analysis.footnote")}</p>
       {status && <p role="status">{status}</p>}
     </div>

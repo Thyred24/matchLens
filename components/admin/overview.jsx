@@ -40,7 +40,7 @@ export function AdminOverview() {
   const { data, error, loading, reload } = useAdminFetch("/api/admin/stats");
   const { cloudEnabled, cloudStatus, fixtures, results, forecasts, hydrated } = useFootballStore();
   const { t, fmt, rich, message } = useI18n();
-  if (loading && !data) return <div className="grid-4">{[0, 1, 2, 3].map((i) => <div key={i} className="skeleton" style={{ height: 110, borderRadius: 22 }} />)}</div>;
+  if (loading && !data) return <div className="grid-4">{[0, 1, 2, 3].map((i) => <div key={i} className="skeleton" style={{ height: 110, borderRadius: "var(--r-lg)" }} />)}</div>;
   if (error && !data) return <Alert tone="danger" title={t("admin.statsFailed")}>{message(error)} <button type="button" className="link" style={{ background: "none", border: 0, cursor: "pointer" }} onClick={reload}>{t("common.retry")}</button></Alert>;
   const { users, feedback, sync, environment } = data;
   const maxWeek = Math.max(1, ...users.weeks.map((w) => w.count));

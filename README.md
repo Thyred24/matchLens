@@ -107,7 +107,7 @@ Panel menüde görünmez; yöneticiler `/admin` adresinden veya *Hesabım → Y�
 
 ## Dil desteği (Türkçe / İngilizce)
 
-- Varsayılan dil Türkçedir. Üst menüdeki, giriş ekranlarındaki ve Hesabım sayfasındaki **TR / EN** düğmesiyle dil değişir; URL'ler aynı kalır.
+- Varsayılan dil Türkçedir. Üst menüdeki, giriş ekranlarındaki ve Hesabım sayfasındaki **TR / EN** düğmesiyle dil değişir. İngilizce sayfaların adresi `/en` ile başlar (`/en/matches` gibi); Türkçe sayfalarda önek yoktur. `proxy.js` `/en/...` isteklerini aynı sayfaya yönlendirir ve isteği İngilizce olarak işaretler; İngilizceyi seçmiş bir ziyaretçi öneksiz bir adresi açarsa `/en` sürümüne gönderilir.
 - Seçim `ml_lang` çerezinde (1 yıl) ve tarayıcının localStorage alanında saklanır; sunucu sayfaları ve sayfa başlıkları da bu çereze göre çizilir.
 - Bütün metinler `lib/i18n/messages/*.mjs` dosyalarında `anahtar: ["Türkçe", "English"]` biçiminde tutulur. Bileşenler `useI18n()` ile `t("bolum.anahtar")` çağırır.
 - Sunucudan gelen Türkçe hata mesajları `lib/i18n/messages/server.mjs` üzerinden ekranda çevrilir; tahmin etiketleri (`MS1`, `2.5 Üst` …) yalnızca gösterimde çevrilir, model ve değerlendirme kodu değişmez.

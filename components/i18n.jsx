@@ -1,8 +1,8 @@
 "use client";
 
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
-import { LOCALE_COOKIE, LOCALE_COOKIE_MAX_AGE, LOCALE_NAMES, LOCALES, normalizeLocale } from "@/lib/i18n/config.mjs";
+import { usePathname, useRouter } from "next/navigation";
+import { LOCALE_COOKIE, LOCALE_COOKIE_MAX_AGE, LOCALE_NAMES, LOCALES, localizePath, normalizeLocale, stripLocalePrefix } from "@/lib/i18n/config.mjs";
 import { createI18n } from "@/lib/i18n/index.mjs";
 import { richText } from "@/lib/i18n/rich.mjs";
 
@@ -20,6 +20,21 @@ function persist(code) {
   try { window.localStorage.setItem(LOCALE_COOKIE, code); } catch { /* storage may be blocked */ }
 }
 
+/** Moves to the same page in the chosen language: /matches ⇄ /en/matches (query and hash are kept). */
+function goToLocale(router, code) {
+  const { pathname, search, hash } = window.location;
+  const target = localizePath(pathname, code);
+  // A full page load: the in-app router may have cached the earlier /x → /en/x redirect, and the page title
+  // and every server-rendered part must switch language together.
+  if (target !== pathname) window.location.assign(`${target}${search}${hash}`);
+  else router.refresh();
+}
+
+/** The current page path without the /en prefix, for comparing with app routes. */
+export function useAppPath() {
+  return stripLocalePrefix(usePathname() || "/");
+}
+
 export function I18nProvider({ locale, children }) {
   const router = useRouter();
   const [current, setCurrent] = useState(() => normalizeLocale(locale));
@@ -30,7 +45,7 @@ export function I18nProvider({ locale, children }) {
       const saved = window.localStorage.getItem(LOCALE_COOKIE);
       if (saved && !document.cookie.includes(`${LOCALE_COOKIE}=`) && normalizeLocale(saved) !== current) {
         persist(normalizeLocale(saved));
-        router.refresh();
+        goToLocale(router, normalizeLocale(saved));
       }
     } catch { /* ignore */ }
     // Runs once on mount.
@@ -40,7 +55,7 @@ export function I18nProvider({ locale, children }) {
     const code = normalizeLocale(next);
     persist(code);
     setCurrent(code);
-    router.refresh(); // server-rendered parts (landing, page titles) follow the new language
+    goToLocale(router, code); // the address changes too; server-rendered parts follow the new language
   }), [current, router]);
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
 }

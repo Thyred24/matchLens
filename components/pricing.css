@@ -1,7 +1,7 @@
 /* Plan cards (landing + in-app) and the membership badge. Loaded wherever PricingCards renders. */
 .pricing { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(14px, 2vw, 22px); max-width: 980px; margin: 0 auto; width: 100%; }
 @media (max-width: 760px) { .pricing { grid-template-columns: minmax(0, 1fr); } }
-.plan-card { position: relative; overflow: hidden; isolation: isolate; display: flex; flex-direction: column; gap: 14px; padding: clamp(22px, 3vw, 32px); border: 1px solid var(--line); border-radius: var(--radius-xl); background: var(--surface); box-shadow: var(--shadow-sm); }
+.plan-card { position: relative; overflow: hidden; isolation: isolate; display: flex; flex-direction: column; gap: 14px; padding: clamp(22px, 3vw, 32px); border: 1px solid var(--line); border-radius: var(--r-xl); background: var(--surface); box-shadow: var(--shadow-sm); }
 .plan-card--premium { background: var(--ink); border-color: var(--ink); color: #dfe8ef; box-shadow: var(--shadow-lg); }
 .plan-card__glow { position: absolute; inset: 0; z-index: -1; background: radial-gradient(70% 60% at 100% 0%, rgba(19, 184, 164, 0.38), transparent 65%), radial-gradient(60% 60% at 0% 100%, rgba(53, 97, 242, 0.3), transparent 70%); }
 .plan-card__head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
@@ -18,7 +18,7 @@
 .plan-card__list { display: grid; gap: 10px; margin: 4px 0 8px; padding: 0; list-style: none; flex: 1; }
 .plan-card__list li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 10px; align-items: start; color: var(--text-2); font-size: 14px; }
 .plan-card--premium .plan-card__list li { color: #e8f0f5; }
-.plan-card__list svg { width: 22px; height: 22px; padding: 4px; border-radius: 7px; background: var(--brand-soft); color: var(--brand); }
+.plan-card__list svg { width: 22px; height: 22px; padding: 4px; border-radius: var(--r-sm); background: var(--brand-soft); color: var(--brand); }
 .plan-card--premium .plan-card__list svg { background: rgba(159, 240, 221, 0.14); color: #9ff0dd; }
 .plan-card__note { color: var(--text-3); font-size: 13px; display: inline-flex; gap: 6px; align-items: center; }
 .plan-card--premium .plan-card__note { color: rgba(214, 225, 234, 0.7); }
@@ -26,9 +26,9 @@
 .plan-card__msg { margin-top: -4px; color: #9ff0dd; font-size: 13px; }
 .plan-card:not(.plan-card--premium) .plan-card__msg { color: var(--brand); }
 
-.plan-badge { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 10px; border-radius: 999px; font-size: 12px; font-weight: 700; letter-spacing: 0.01em; white-space: nowrap; }
+.plan-badge { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 10px; border-radius: var(--r-pill); font-size: 12px; font-weight: 700; letter-spacing: 0.01em; white-space: nowrap; }
 .plan-badge svg { width: 13px; height: 13px; }
-.plan-badge em { margin-left: 2px; padding: 1px 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.22); font-style: normal; font-size: 10px; font-weight: 600; }
+.plan-badge em { margin-left: 2px; padding: 1px 6px; border-radius: var(--r-pill); background: rgba(255, 255, 255, 0.22); font-style: normal; font-size: 10px; font-weight: 600; }
 .plan-badge--free { background: var(--surface-3); color: var(--text-2); border: 1px solid var(--line); }
 .plan-badge--free em { background: var(--brand-soft); color: #0b7f63; }
 .plan-badge--premium { background: var(--grad); color: #fff; box-shadow: 0 6px 14px rgba(19, 160, 140, 0.28); }
@@ -36,7 +36,7 @@
 .plan-badge--sm { height: 22px; padding: 0 8px; font-size: 11px; }
 .plan-badge--xs { height: 18px; padding: 0 7px; font-size: 10px; gap: 4px; }
 .plan-badge--xs svg { width: 11px; height: 11px; }
-.honor-badge { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 9px; border-radius: 999px; background: linear-gradient(135deg, #fff6dc, #ffe9b0); color: #7a5300; border: 1px solid rgba(217, 138, 11, 0.3); font-size: 11px; font-weight: 700; white-space: nowrap; }
+.honor-badge { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 9px; border-radius: var(--r-pill); background: linear-gradient(135deg, #fff6dc, #ffe9b0); color: #7a5300; border: 1px solid rgba(217, 138, 11, 0.3); font-size: 11px; font-weight: 700; white-space: nowrap; }
 .honor-badge svg { width: 12px; height: 12px; }
 .sec__lead { margin-top: 12px; max-width: 640px; color: var(--text-2); font-size: 15.5px; }
 .sec__head .sec__lead { margin-left: auto; margin-right: auto; }

@@ -112,7 +112,7 @@ export default function PredictionsPage() {
       {tab === "community" ? (
         <section className="card card--pad-lg reveal" aria-labelledby="community-title">
           <SectionHead eyebrow={t("predictions.poolEyebrow")} title={t("predictions.tabCommunity")} id="community-title" description={t("predictions.poolDesc")} />
-          {!community ? <div className="skeleton" style={{ height: 180, borderRadius: 18 }} /> : (
+          {!community ? <div className="skeleton" style={{ height: 180, borderRadius: "var(--r-lg)" }} /> : (
             <div className="stack">
               <div className="grid-3" style={{ "--gap": "12px" }}>
                 <SummaryCard title={t("predictions.allCommunity", { n: community.contributors })} tone="community" s={community.summary} />
@@ -154,7 +154,7 @@ export default function PredictionsPage() {
           </div>
 
           <section className="card card--pad" aria-label={t("predictions.records")}>
-            {!data ? <div className="skeleton" style={{ height: 220, borderRadius: 18 }} /> : visible.length ? (
+            {!data ? <div className="skeleton" style={{ height: 220, borderRadius: "var(--r-lg)" }} /> : visible.length ? (
               <div className="table-wrap">
                 <table className="table" style={{ minWidth: 860 }}>
                   <thead><tr><th>{t("predictions.thMatch")}</th><th>{t("predictions.thType")}</th><th>{t("predictions.thPick")}</th><th>{t("predictions.thResult")}</th><th>{t("predictions.thStatus")}</th><th>{t("predictions.thSaved")}</th></tr></thead>

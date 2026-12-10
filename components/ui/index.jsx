@@ -110,7 +110,7 @@ export function LoadingPage({ label }) {
     <div className="container page-loading" aria-busy="true" aria-live="polite">
       <span className="sr-only">{label || t("common.loading")}</span>
       <div className="skeleton skeleton--title" style={{ width: 260, height: 30 }} />
-      <div className="grid-4">{[0, 1, 2, 3].map((i) => <div key={i} className="skeleton" style={{ height: 96, borderRadius: 18 }} />)}</div>
+      <div className="grid-4">{[0, 1, 2, 3].map((i) => <div key={i} className="skeleton" style={{ height: 96, borderRadius: "var(--r-lg)" }} />)}</div>
       <div className="skeleton skeleton--block" style={{ height: 320 }} />
     </div>
   );

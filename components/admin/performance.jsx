@@ -38,7 +38,7 @@ export function AdminPerformance() {
     return [...names.values()].map((competition) => ({ competition, report: compareCompletedModels(all, results, { competition }) })).filter((x) => x.report.evaluationMatches > 0).sort((a, b) => b.report.evaluationMatches - a.report.evaluationMatches);
   }, [hydrated, overall, all, results]);
 
-  if (!hydrated) return <div className="grid-4">{[0, 1, 2, 3].map((i) => <div key={i} className="skeleton" style={{ height: 110, borderRadius: 22 }} />)}</div>;
+  if (!hydrated) return <div className="grid-4">{[0, 1, 2, 3].map((i) => <div key={i} className="skeleton" style={{ height: 110, borderRadius: "var(--r-lg)" }} />)}</div>;
   const preMatch = all.filter((r) => r.predictionType !== "backtest");
   const scored = all.filter((r) => r.result);
 

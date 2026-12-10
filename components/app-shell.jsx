@@ -1,7 +1,7 @@
 "use client";
 
 import NextLink from "next/link";
-import { usePathname } from "next/navigation";
+import { ShortcutKey } from "@/components/shortcut-key";
 import { useEffect, useRef, useState } from "react";
 import { useFootballStore } from "@/components/store";
 import { Icon } from "@/components/ui/icons";
@@ -9,7 +9,7 @@ import { FeedbackDialog } from "@/components/feedback-dialog";
 import { CommandPalette } from "@/components/command-palette";
 import { PlanBadge, useMembership } from "@/components/membership";
 import { FavoriteTeamPrompt } from "@/components/favorite-team";
-import { LanguageSwitcher, useI18n } from "@/components/i18n";
+import { LanguageSwitcher, useAppPath, useI18n } from "@/components/i18n";
 import "./app.css";
 
 // Navigation keys point into the nav namespace of the i18n catalog.
@@ -70,7 +70,7 @@ function LiveCard() {
 }
 
 export function AppShell({ user, children }) {
-  const path = usePathname() || "";
+  const path = useAppPath();
   const [menuOpen, setMenuOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
@@ -78,7 +78,7 @@ export function AppShell({ user, children }) {
   const [scrolled, setScrolled] = useState(false);
   const menuRef = useRef(null);
   const { membership, isPremium } = useMembership();
-  const { t, fmt, price } = useI18n();
+  const { t, price } = useI18n();
   const active = (href) => path === href || path.startsWith(`${href}/`) || (href === "/matches" && path.startsWith("/analysis"));
   const [sectionKey, pageKey] = crumbsFor(path);
   const section = sectionKey ? t(`nav.${sectionKey}`) : "MatchLens";
@@ -87,7 +87,6 @@ export function AppShell({ user, children }) {
     ...groups.flatMap(([group, links]) => links.map(([href, label, icon]) => ({ href, label: t(`nav.${label}`), icon, group: t(`nav.${group}`) }))),
     { href: "/account", label: t("nav.account"), icon: "user", group: t("nav.groupAccount") },
   ];
-  const today = fmt.dateTime(new Date(), { weekday: "short", day: "numeric", month: "short" });
 
   useEffect(() => { setMenuOpen(false); setDrawerOpen(false); setPaletteOpen(false); }, [path]);
   useEffect(() => {
@@ -114,7 +113,7 @@ export function AppShell({ user, children }) {
         <div className="sidebar__inner">
           <NextLink href="/dashboard" className="sidebar__brand" aria-label={t("nav.brandHome")}><img src="/matchlens-logo-dark.png" alt="MatchLens" width="132" height="44" /></NextLink>
           <button type="button" className="side-search" onClick={() => setPaletteOpen(true)}>
-            <Icon name="search" /><span>{t("nav.quickSearch")}</span><kbd>Ctrl K</kbd>
+            <Icon name="search" /><span>{t("nav.quickSearch")}</span><ShortcutKey />
           </button>
           <NavLinks active={active} isPremium={isPremium} isAdmin={membership?.isAdmin} />
           {!isPremium && <NextLink href="/premium" className="upsell-card"><span><Icon name="sparkles" /> Premium</span><strong>{t("nav.upsellTitle")}</strong><em>{t("nav.upsellPrice", { price: price.label })}</em></NextLink>}
@@ -130,13 +129,12 @@ export function AppShell({ user, children }) {
             {page && <><Icon name="chevronRight" /><strong aria-current="page">{page}</strong></>}
           </nav>
           <button type="button" className="top-search" onClick={() => setPaletteOpen(true)} aria-label={t("nav.searchLabel")}>
-            <Icon name="search" /><span>{t("nav.searchPlaceholder")}</span><kbd>Ctrl K</kbd>
+            <Icon name="search" /><span>{t("nav.searchPlaceholder")}</span><ShortcutKey />
           </button>
           <div className="topbar__end">
             {membership?.trial && <NextLink href="/premium" className="trial-chip"><Icon name="sparkles" />{t("nav.trialChip", { days: membership.daysLeft })}</NextLink>}
             {!isPremium && <NextLink href="/premium" className="trial-chip trial-chip--free"><Icon name="sparkles" />{t("nav.goPremium")}</NextLink>}
             <LanguageSwitcher className="topbar__lang" />
-            <span className="date-chip"><Icon name="calendar" />{today}</span>
             <button type="button" className="icon-btn" aria-label={t("nav.sendFeedback")} title={t("nav.feedback")} onClick={() => setFeedbackOpen(true)}><Icon name="message" /></button>
             <div className="user-menu" ref={menuRef}>
               <button type="button" className="user-btn" aria-haspopup="menu" aria-expanded={menuOpen} onClick={() => setMenuOpen((v) => !v)}>
