@@ -39,8 +39,3 @@ export function AuthLayout({ children, variant }) {
     </div>
   );
 }
-
-export function safeNext(value) {
-  const next = String(value || "");
-  return next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/\\") && !next.startsWith("/api") ? next : "/dashboard";
-}

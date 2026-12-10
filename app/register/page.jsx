@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
-import { AuthLayout, safeNext } from "@/components/auth/auth-layout";
+import { AuthLayout } from "@/components/auth/auth-layout";
+import { safeNext } from "@/lib/safe-next.mjs";
 import { RegisterForm } from "@/components/auth/forms";
 import { registrationOpen } from "@/lib/server/auth/service.mjs";
 import { getCurrentUser } from "@/lib/server/auth/session";
